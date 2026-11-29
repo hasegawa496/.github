@@ -169,13 +169,15 @@ hooks {
             ["gitleaks"] = gitleaksPreCommit
         }
     }
+    // 手動の fix フック（`mise run fix` = `hk fix --all`）は、全ファイルの gitleaks 走査を含めない
+    // （数分かかるため）。秘密情報は pre-commit（ステージ済み差分）と check フック・CI で検査する。
+    // リポジトリ固有の step を fix フックへ足す書き方は hasegawa496/repo-ops の docs/fix-command-standard.md にある。
     ["fix"] {
         fix = true
         steps {
             for (name, step in linters) {
                 [name] = step
             }
-            ["gitleaks"] = gitleaksFullScan
         }
     }
     ["check"] {
