@@ -103,6 +103,8 @@ ADR 0001 の Reusable Workflow の規約に、composite action の規約を追�
 5. `shellcheck.yml` が残っていない
 6. CI が `push: main` で発火しない（release-please 系は除外）
 
+2 の例外として、Ubuntu のジョブに統合できない別 OS のランナー（`runs-on: windows-latest` など）が要る検証ジョブは、`hasegawa496/repo-ops` の `repo-policies.json` の `ci.allowed_extra_jobs` でリポジトリごとに許可したジョブ名だけ数えない。ジョブを消すとその OS での検証を PR で行えなくなるためである。
+
 `repos check` は CI だけでなく、既存の `labels check` / `settings check` / `agents-review check` もまとめて実行する入口とする。巡回を 1 コマンドで済ませ、違反をまとめて起票できるようにするためである。
 
 ## 理由
