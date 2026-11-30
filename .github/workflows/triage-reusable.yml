@@ -1,15 +1,18 @@
-# Issue をアサインし Project に追加し、優先度/Size を自動設定する Reusable Workflow
+# Issue をアサインし Project に追加し、フィールドの初期値を設定する Reusable Workflow
 #
 # 目的:
 #   - Issue 作成時に repo owner を自動アサイン（Issue Form の assignees が効かない
 #     CLI 起票（gh issue create）を補完する。既にアサイン済みなら何もしない）
 #   - Issue 作成時に Project（Projects v2）へ自動追加
-#   - Issue フォームの入力内容から Project のフィールドを更新（優先度/Size）
+#   - 起票時（opened）に一度だけ、Issue フォームの入力内容から Project のフィールドの
+#     初期値を入れる（優先度/Size/リスク/Status）。以後は Project を正本にする
 #
 # 前提:
 #   - Projects v2 に以下のフィールドが存在すること
 #       - Priority（Single select）
 #       - Size（Single select: XS/S/M/L/XL）
+#       - Risk（Single select: normal/high/critical）
+#       - Status（Single select: 設計/実装/人間待ち を含む）
 #   - Project 更新には `project` 権限を持つトークン（PAT など）が必要になる場合があります
 #
 # 使い方:
@@ -79,16 +82,22 @@ jobs:
             GH_TOKEN="${GITHUB_TOKEN}" gh api "repos/${REPO}/issues/${ISSUE_NUMBER}/comments" -f body="$body" >/dev/null || true
           }
 
+          # 本文の値は起票時の初期値として opened で一度だけ写し、以後は Project を正本にする。
+          # edited で動いても何もしない（呼び出し側を更新していない配布先が edited でも呼ぶため）
+          if [[ "${EVENT_ACTION}" != "opened" ]]; then
+            exit 0
+          fi
+
           issue_json="$(GH_TOKEN="${GITHUB_TOKEN}" gh api "repos/${REPO}/issues/${ISSUE_NUMBER}")"
           issue_body="$(jq -r '.body // ""' <<<"$issue_json")"
           issue_url="$(jq -r '.html_url // ""' <<<"$issue_json")"
           issue_assignees="$(jq -r '[.assignees[].login] | join(",")' <<<"$issue_json")"
+          issue_author="$(jq -r '.user.login // ""' <<<"$issue_json")"
 
           # Issue Form の assignees は Web UI 起票時しか適用されず、CLI 起票（gh issue create）では
-          # 抜けるため、ここで補完する。既にアサイン済みなら触らない。opened 以外で動かさないのは、
-          # 意図的に外したアサインを本文編集（edited）で復活させないため。
+          # 抜けるため、ここで補完する。既にアサイン済みなら触らない。
           # Project 更新と違い issues: write だけで足りるので、PROJECT_TOKEN の判定より前に行う。
-          if [[ "${EVENT_ACTION}" == "opened" && -z "$issue_assignees" ]]; then
+          if [[ -z "$issue_assignees" ]]; then
             GH_TOKEN="${GITHUB_TOKEN}" gh api "repos/${REPO}/issues/${ISSUE_NUMBER}/assignees" \
               -f "assignees[]=${DEFAULT_ASSIGNEE}" >/dev/null 2>&1 || true
             # アサイン API は権限の無いユーザーを指定しても成功扱いで無視するため、結果を確認する
@@ -129,22 +138,40 @@ jobs:
             XS|S|M|L|XL) size_opt="${size_opt^^}" ;;
           esac
 
-          # risk-high ラベルの付与・除去（GITHUB_TOKEN のみで実行できるため PROJECT_TOKEN 確認より前に処理する）
-          # ### リスク 見出しが無い既存 Issue や risk=normal の場合はラベルを除去する（冪等）
-          if [[ "${risk_opt,,}" == "high" ]]; then
-            # 配布先で Label Sync が未実行だと risk-high ラベルが存在せず失敗する。
-            # 黙って握り潰すとルーティングに必要な分類が付かないままになるため、コメントで知らせる。
-            if ! GH_TOKEN="${GITHUB_TOKEN}" gh api "repos/${REPO}/issues/${ISSUE_NUMBER}/labels" \
-              -X POST -f "labels[]=risk-high" >/dev/null 2>&1; then
-              comment "risk-high ラベルを付与できませんでした。リポジトリに risk-high ラベルが存在するか（Label Sync 実行済みか）確認してください。\n\nIssue: ${issue_url}"
-            fi
+          # 見出しが無い Issue は normal として扱う。大文字小文字は問わない
+          risk_opt="${risk_opt:-normal}"
+          case "${risk_opt,,}" in
+            normal|high|critical) risk_opt="${risk_opt,,}" ;;
+          esac
+
+          # Status の初期値。owner 以外の起票と critical は人間待ち、
+          # 要件が固まっていない（needs-design / needs-review）なら設計、それ以外は実装
+          if [[ "$issue_author" != "${DEFAULT_ASSIGNEE}" || "$risk_opt" == "critical" ]]; then
+            status_opt="人間待ち"
+          elif jq -e '[.labels[].name] | any(. == "needs-design" or . == "needs-review")' <<<"$issue_json" >/dev/null; then
+            status_opt="設計"
           else
-            GH_TOKEN="${GITHUB_TOKEN}" gh api "repos/${REPO}/issues/${ISSUE_NUMBER}/labels/risk-high" \
-              -X DELETE >/dev/null 2>&1 || true
+            status_opt="実装"
           fi
 
+          # patrol を Project の Status へ切り替えるまでの移行措置として、旧 patrol 向けのラベルも付ける。
+          # high と critical には risk-high、critical には旧 patrol でも止まるよう needs-review も付ける。
+          # GITHUB_TOKEN のみで実行できるため PROJECT_TOKEN 確認より前に処理する。
+          add_label() {
+            # 配布先で Label Sync が未実行だとラベルが存在せず失敗する。
+            # 黙って握り潰すとルーティングに必要な分類が付かないままになるため、コメントで知らせる。
+            if ! GH_TOKEN="${GITHUB_TOKEN}" gh api "repos/${REPO}/issues/${ISSUE_NUMBER}/labels" \
+              -X POST -f "labels[]=$1" >/dev/null 2>&1; then
+              comment "$1 ラベルを付与できませんでした。リポジトリに $1 ラベルが存在するか（Label Sync 実行済みか）確認してください。\n\nIssue: ${issue_url}"
+            fi
+          }
+          case "$risk_opt" in
+            high) add_label risk-high ;;
+            critical) add_label risk-high; add_label needs-review ;;
+          esac
+
           if [[ -z "${PROJECT_TOKEN:-}" ]]; then
-            comment "Projects v2 を更新するためのトークンが未設定です。PROJECT_TOKEN（Project への書き込み権限）を設定してください。\n\n- 取得値: 優先度=${priority_opt}, Size=${size_opt}\n\nIssue: ${issue_url}"
+            comment "Projects v2 を更新するためのトークンが未設定です。PROJECT_TOKEN（Project への書き込み権限）を設定してください。\n\n- 取得値: 優先度=${priority_opt}, Size=${size_opt}, リスク=${risk_opt}, Status=${status_opt}\n\nIssue: ${issue_url}"
             exit 0
           fi
 
@@ -242,11 +269,8 @@ jobs:
             item_id="$(jq -r '.data.addProjectV2ItemById.item.id // empty' <<<"$add_json")"
           fi
 
-          # Projectへの追加はここまでで完了。優先度/Sizeは互いに独立して扱い、
-          # 片方だけ取得できた場合もその1件だけを設定する。
-          priority_field_id="$(field_id_by_name "${PRIORITY_FIELD_NAME}")"
-          size_field_id="$(field_id_by_name "${SIZE_FIELD_NAME}")"
-
+          # Projectへの追加はここまでで完了。各フィールドは互いに独立して扱い、
+          # 一部だけ取得できた場合もその分だけを設定する。
           # GraphQL の変数（$owner など）は shell で展開しない
           # shellcheck disable=SC2016
           update_mutation='
@@ -273,31 +297,29 @@ jobs:
 
           notes=()
 
-          if [[ -z "${priority_opt:-}" ]]; then
-            notes+=("優先度: Issue フォームから取得できませんでした")
-          elif [[ -z "${priority_field_id:-}" ]]; then
-            notes+=("優先度: Project「${project_title}」に${PRIORITY_FIELD_NAME}フィールドが見つかりません")
-          else
-            priority_option_id="$(option_id_by_name "${PRIORITY_FIELD_NAME}" "${priority_opt}")"
-            if [[ -z "${priority_option_id:-}" ]]; then
-              notes+=("優先度=${priority_opt}: Project 側に一致する選択肢がありません")
-            elif ! update_field "${priority_field_id}" "${priority_option_id}"; then
-              notes+=("優先度=${priority_opt}: フィールド更新に失敗しました（権限不足の可能性があります）")
+          set_select() {
+            local label="$1" field_name="$2" value="$3" field_id option_id
+            field_id="$(field_id_by_name "$field_name")"
+            if [[ -z "$value" ]]; then
+              notes+=("${label}: Issue フォームから取得できませんでした")
+              return
             fi
-          fi
+            if [[ -z "$field_id" ]]; then
+              notes+=("${label}: Project「${project_title}」に${field_name}フィールドが見つかりません")
+              return
+            fi
+            option_id="$(option_id_by_name "$field_name" "$value")"
+            if [[ -z "$option_id" ]]; then
+              notes+=("${label}=${value}: Project 側に一致する選択肢がありません")
+            elif ! update_field "$field_id" "$option_id"; then
+              notes+=("${label}=${value}: フィールド更新に失敗しました（権限不足の可能性があります）")
+            fi
+          }
 
-          if [[ -z "${size_opt:-}" ]]; then
-            notes+=("Size: Issue フォームから取得できませんでした")
-          elif [[ -z "${size_field_id:-}" ]]; then
-            notes+=("Size: Project「${project_title}」に${SIZE_FIELD_NAME}フィールドが見つかりません")
-          else
-            size_option_id="$(option_id_by_name "${SIZE_FIELD_NAME}" "${size_opt}")"
-            if [[ -z "${size_option_id:-}" ]]; then
-              notes+=("Size=${size_opt}: Project 側に一致する選択肢がありません")
-            elif ! update_field "${size_field_id}" "${size_option_id}"; then
-              notes+=("Size=${size_opt}: フィールド更新に失敗しました（権限不足の可能性があります）")
-            fi
-          fi
+          set_select 優先度 "${PRIORITY_FIELD_NAME}" "$priority_opt"
+          set_select Size "${SIZE_FIELD_NAME}" "$size_opt"
+          set_select リスク Risk "$risk_opt"
+          set_select Status Status "$status_opt"
 
           if (( ${#notes[@]} > 0 )); then
             note_lines=""

@@ -1,4 +1,4 @@
-# Issue 作成/編集時に Project へ自動追加し、優先度/Size を自動設定します
+# Issue 作成時に Project へ自動追加し、優先度/Size/リスク/Status の初期値を設定します
 #
 # 使い方:
 #   1) このファイルを各リポジトリの `.github/workflows/triage.yml` へコピーして push
@@ -7,15 +7,16 @@
 #   3) Projects v2 側にフィールドを作成（名前を揃える）
 #        - Priority（Single select）
 #        - Size（Single select: XS/S/M/L/XL）
+#        - Risk（Single select: normal/high/critical）
+#        - Status（Single select: 設計/実装/人間待ち を含む）
 
 name: Triage
 
 on:
   issues:
-    # reopened は含めない。本文が変わらないため、アサインは opened 限定で対象外、
-    # Project は既存 item を再利用、優先度/Size は同じ値の書き直しとなり、
-    # 何も変わらないまま1分課金されるだけである。
-    types: [opened, edited]
+    # 本文の値は起票時の初期値として一度だけ Project へ写し、以後は Project を正本にする。
+    # そのため edited・reopened では動かさない。
+    types: [opened]
 
 # 権限はジョブ側で付与する。後から足したジョブへ権限が暗黙に渡らないようにするため。
 permissions: {}
