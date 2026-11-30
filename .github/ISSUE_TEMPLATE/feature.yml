@@ -41,9 +41,11 @@ body:
     id: risk
     attributes:
       label: リスク
+      description: "high: 認証・秘匿情報・本番設定に触れる。critical: 戻す手段を用意できない操作を実際に行う、またはデータ消失の不具合を扱う"
       options:
         - normal
         - high
+        - critical
       default: 0
     validations:
       required: true
