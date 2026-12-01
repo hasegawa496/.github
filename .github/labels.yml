@@ -49,6 +49,11 @@
   color: "d4c5f9"
   description: "要手作業のため patrol-deferred の自動解除をしない"
 
+# coordinator ラベル（dotclaude の coordinator Skill が引き継ぎ時に付ける。外すのは手作業のみ）
+- name: coordinator-handoff
+  color: "c5def5"
+  description: "コーディネーターの引き継ぎ対象。引き継ぎ内容は Issue コメントにある。外すのは手作業"
+
 # risk ラベル
 - name: risk-high
   color: "e11d48"
