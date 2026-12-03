@@ -56,19 +56,10 @@ CLI で `--body` を直接指定して起票する場合は Issue Forms を経�
      見出しが無い Issue は `normal` として扱う。判定基準は [Risk と承認日](https://github.com/hasegawa496/dotclaude/blob/main/docs/issue-state-model.md#risk-と承認日) に従う
   5. Status の初期値を決める。起票後の遷移は [Issue の状態モデル](https://github.com/hasegawa496/dotclaude/blob/main/docs/issue-state-model.md#遷移) に従う
      - 起票者が repo owner でない、または `リスク` が `critical`: `人間待ち`
-     - 起票時に `needs-design` か `needs-review` ラベルが付いている: `設計`
      - それ以外: `実装`
-  6. 移行措置として、旧 patrol 向けのラベルを付ける。patrol が Project の Status と
-     Risk を読むように切り替わるまで続ける
-     - `high` と `critical` には `risk-high` を付ける
-     - `critical` には `needs-review` も付け、旧 patrol でも投入されないようにする
-     - この処理は `GITHUB_TOKEN`（`issues: write`）のみで完了し、`PROJECT_TOKEN` は不要
-     - 配布先にラベルが存在している必要がある。ラベル定義の正本は `.github/labels.yml` で、
-       配布先へは Label Sync（`workflow_dispatch`）で反映される。未実行のリポジトリでは
-       ラベル付与が失敗し、後述のフォールバックコメントが付く
-  7. Project（`project_number` input、既定 12）に Issue を追加する
+  6. Project（`project_number` input、既定 12）に Issue を追加する
      - 既に Project に追加済みの item があればそれを再利用し、二重追加はしない
-  8. Project の `Priority` / `Size` / `Risk` / `Status` フィールド（Single select）に、
+  7. Project の `Priority` / `Size` / `Risk` / `Status` フィールド（Single select）に、
      正規化できた値**だけ**を独立して設定する。各フィールドは互いに独立に扱い、
      一部しか取得できない場合（見出しが無い・値が空・選択肢に一致しない・
      フィールド名が不一致など）でも、取得できたものは設定する
@@ -85,12 +76,10 @@ CLI で `--body` を直接指定して起票する場合は Issue Forms を経�
      - Issue Form の dropdown 表示テキスト（`P0: 緊急` 等）はあくまで Issue 本文
        上の表記であり、Project 側の選択肢名とは異なる。混同しないこと
 - 失敗時の挙動: **ハード失敗せず、Issue にフォールバックコメントを付けて
-  `exit 0` で正常終了する。** Project への追加（7.）は各値の取得成否に
-  関係なく独立して実行する。フィールド更新（8.）は互いに独立で、
+  `exit 0` で正常終了する。** Project への追加（6.）は各値の取得成否に
+  関係なく独立して実行する。フィールド更新（7.）は互いに独立で、
   一部が設定できない事情があっても残りは設定を試みる。
   想定される失敗パターンと対応するコメント:
-  - `risk-high` / `needs-review` ラベル付与の API 呼び出し失敗（配布先で Label Sync 未実行など）
-    → 「<ラベル名> ラベルを付与できませんでした」
   - `PROJECT_TOKEN` シークレット未設定 → 「トークンが未設定です」
   - Project 取得失敗（owner/number 不一致） → 「Project の取得に失敗しました」
   - Project 追加の API 呼び出し失敗（権限不足など） → 「Project に追加できませんでした」

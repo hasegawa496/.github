@@ -9,7 +9,6 @@
 # docs/operations-runbook.md「ラベル定義を変更するとき」を参照）。
 #
 # type ラベルの管理対象は .github/type-labels.txt で定義します。
-# status ラベルは固定運用（Issue テンプレートとは無関係）です。
 
 # type ラベル
 - name: bug
@@ -32,34 +31,12 @@
   color: "1d76db"
   description: "ドキュメントの追加・修正"
 
-# patrol ラベル（Issue巡回フロー用）
-- name: needs-design
-  color: "e4e669"
-  description: "仕様不足、または調査・比較に少し時間がかかる。AIが後続で設計を深掘りする"
-
-- name: needs-review
-  color: "fbca04"
-  description: "人間の最終判断待ち。実装前に論点整理済みの Issue をレビューキューとして保持する"
-
-- name: patrol-deferred
-  color: "bfd4f2"
-  description: "依存先の open Issue などがあり、patrol では今は後回しにする"
-
-- name: patrol-manual-recovery
-  color: "d4c5f9"
-  description: "要手作業のため patrol-deferred の自動解除をしない"
-
 # coordinator ラベル（dotclaude の coordinator Skill が引き継ぎ時に付ける。外すのは手作業のみ）
 - name: coordinator-handoff
   color: "c5def5"
   description: "コーディネーターの引き継ぎ対象。引き継ぎ内容は Issue コメントにある。外すのは手作業"
 
-# risk ラベル
-- name: risk-high
-  color: "e11d48"
-  description: "高リスク。AIエージェントのルーティングで注意が必要"
-
-# status ラベル
+# クローズ理由のラベル
 - name: duplicate
   color: "cfd3d7"
   description: "重複。既に同じイシュー/PRがある"
