@@ -12,7 +12,7 @@
 #       - Priority（Single select）
 #       - Size（Single select: XS/S/M/L/XL）
 #       - Risk（Single select: normal/high/critical）
-#       - Status（Single select: 設計/実装/人間待ち を含む）
+#       - Status（Single select: 実装/人間待ち を含む）
 #   - Project 更新には `project` 権限を持つトークン（PAT など）が必要になる場合があります
 #
 # 使い方:
@@ -144,31 +144,12 @@ jobs:
             normal|high|critical) risk_opt="${risk_opt,,}" ;;
           esac
 
-          # Status の初期値。owner 以外の起票と critical は人間待ち、
-          # 要件が固まっていない（needs-design / needs-review）なら設計、それ以外は実装
+          # Status の初期値は owner 以外の起票と critical が人間待ち、それ以外が実装。
           if [[ "$issue_author" != "${DEFAULT_ASSIGNEE}" || "$risk_opt" == "critical" ]]; then
             status_opt="人間待ち"
-          elif jq -e '[.labels[].name] | any(. == "needs-design" or . == "needs-review")' <<<"$issue_json" >/dev/null; then
-            status_opt="設計"
           else
             status_opt="実装"
           fi
-
-          # patrol を Project の Status へ切り替えるまでの移行措置として、旧 patrol 向けのラベルも付ける。
-          # high と critical には risk-high、critical には旧 patrol でも止まるよう needs-review も付ける。
-          # GITHUB_TOKEN のみで実行できるため PROJECT_TOKEN 確認より前に処理する。
-          add_label() {
-            # 配布先で Label Sync が未実行だとラベルが存在せず失敗する。
-            # 黙って握り潰すとルーティングに必要な分類が付かないままになるため、コメントで知らせる。
-            if ! GH_TOKEN="${GITHUB_TOKEN}" gh api "repos/${REPO}/issues/${ISSUE_NUMBER}/labels" \
-              -X POST -f "labels[]=$1" >/dev/null 2>&1; then
-              comment "$1 ラベルを付与できませんでした。リポジトリに $1 ラベルが存在するか（Label Sync 実行済みか）確認してください。\n\nIssue: ${issue_url}"
-            fi
-          }
-          case "$risk_opt" in
-            high) add_label risk-high ;;
-            critical) add_label risk-high; add_label needs-review ;;
-          esac
 
           if [[ -z "${PROJECT_TOKEN:-}" ]]; then
             comment "Projects v2 を更新するためのトークンが未設定です。PROJECT_TOKEN（Project への書き込み権限）を設定してください。\n\n- 取得値: 優先度=${priority_opt}, Size=${size_opt}, リスク=${risk_opt}, Status=${status_opt}\n\nIssue: ${issue_url}"
