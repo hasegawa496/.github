@@ -2,7 +2,7 @@
 
 この文書は、`.github/ISSUE_TEMPLATE/*.yml`（Issue Forms）と `triage-reusable.yml` /
 `triage.yml`（Triage workflow）の役割分担、および何を指定すると何が起きるかを
-明文化した仕様書です。**この文書を仕様の正本（SSOT）** として扱います。
+定めます。Project の Status の遷移と Risk の基準は [Issue の状態モデル](https://github.com/hasegawa496/dotclaude/blob/main/docs/issue-state-model.md) を参照します。
 
 ## 全体像
 
@@ -53,11 +53,8 @@ CLI で `--body` を直接指定して起票する場合は Issue Forms を経�
      workflow 側の扱いは変更していない
   3. `Size` は大文字に正規化する（`m` → `M`）
   4. `リスク` は `normal` / `high` / `critical` を小文字に正規化する。`### リスク`
-     見出しが無い Issue は `normal` として扱う。基準は次のとおり
-     - `normal`: high にも critical にも当たらない
-     - `high`: 認証・秘匿情報・本番設定の領域に触れる
-     - `critical`: 戻す手段を用意できない操作を実際に行う、またはデータ消失の不具合を扱う
-  5. Status の初期値を決める
+     見出しが無い Issue は `normal` として扱う。判定基準は [Risk と承認日](https://github.com/hasegawa496/dotclaude/blob/main/docs/issue-state-model.md#risk-と承認日) に従う
+  5. Status の初期値を決める。起票後の遷移は [Issue の状態モデル](https://github.com/hasegawa496/dotclaude/blob/main/docs/issue-state-model.md#遷移) に従う
      - 起票者が repo owner でない、または `リスク` が `critical`: `人間待ち`
      - 起票時に `needs-design` か `needs-review` ラベルが付いている: `設計`
      - それ以外: `実装`
@@ -123,21 +120,16 @@ $0.002/分 になる。詳細は [ランナーの選び方](../github-workflow-o
 
 CLI（`gh issue create` や dotclaude `issue-create` Skill）で起票する場合、
 Issue Forms の自動付与（labels / assignees / projects）は発生しない。
-このうち labels / assignees は呼び出し側で明示的に設定する必要があるが、
-projects（Project への追加）は Triage workflow が担うため、呼び出し側で
-補う必要はない。
+アサインと Project への追加は Triage workflow が行う。
 
 - `labels`: type ラベルを起票時に指定する
-- `assignees`: 起票時に指定する（未指定なら repo owner を既定にする運用）
-- Project への追加: **CLI / Skill 側では行わない。** Project への追加は
-  Triage workflow のみが担う責務であり、CLI / Skill 側は `gh project item-add`
-  の実行や `project` OAuth scope の確認を行う必要はない
 - 本文: `### 優先度` と `### Size` の見出しを、Issue Forms と同じ表記
   （`P0: 緊急`〜`P3: 低` / `XS`〜`XL`、または `P0`〜`P3` の短縮形）で
   含める。リスクが normal でない Issue は `### リスク` 見出しの下に `high` か
-  `critical` を含める。要件が固まっていない Issue は起票時に `needs-design` を付ける。
+  `critical` を含める。
   見出し名・選択値の表記が変わると Triage workflow が値を抽出できず、
   フォールバックコメントが付くだけで Project フィールドは更新されない
+- 外部待ち: 起票側が open な依存先を blocked by に登録し、Triage が初期値を設定した後に Status を外部待ちにする。
 
 Triage workflow は、この本文フォーマットが守られている前提で
 **Project への追加とフィールドの初期値の設定の両方** を担当する。
