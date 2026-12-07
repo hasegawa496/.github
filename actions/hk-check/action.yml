@@ -17,6 +17,8 @@ runs:
         env: false
         export_path: false
         add_shims_to_path: false
+        # PR ごとに約146MBのキャッシュが増えるのを避け、保存は PR 以外（main の push 等）に限る。
+        cache_save: ${{ github.event_name != 'pull_request' }}
       env:
         MISE_SKIP_HOOKS: postinstall
     - name: hk のツールを再試行して準備する
