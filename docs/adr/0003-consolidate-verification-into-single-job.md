@@ -75,6 +75,8 @@ CI は `pull_request` だけで発火させる。PR でグリーンだったコ�
 
 除外は release-please 系のワークフローとする。これらは main への push を起点に動くことが役割そのものである。
 
+追記（Issue 125）: hk のツールの mise キャッシュを PR から読み込めるようにするため、`push: main` でキャッシュの保存だけを行う。検証は行わない。PR ごとのキャッシュは他の PR から読めず、毎回ツールを取得していたためである。
+
 ### 6. composite action の命名と対応関係を定める
 
 ADR 0001 の Reusable Workflow の規約に、composite action の規約を追加する。

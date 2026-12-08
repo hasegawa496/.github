@@ -12,6 +12,9 @@ name: CI
 
 on:
   pull_request:
+  # main の push は hk のツールのキャッシュを保存するためだけに動く（検査は PR で行う）。
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -32,7 +35,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: hasegawa496/.github/actions/shellcheck@main
-      - uses: hasegawa496/.github/actions/hk-check@main
         if: github.event_name == 'pull_request'
+      - uses: hasegawa496/.github/actions/hk-check@main
         with:
           tools: "@HK_CI_TOOLS@"
+          warm-cache-only: ${{ github.event_name == 'push' }}

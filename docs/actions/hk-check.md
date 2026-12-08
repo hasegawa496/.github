@@ -4,6 +4,8 @@ PR のマージコミットと第1親の差分を `hk check --check` で検査�
 
 呼び出し元は `pull_request` で起動し、`actions/checkout` でマージコミットと全履歴（`fetch-depth: 0`）を取得する。権限は `contents: read` で足りる。
 
-`tools` には repo-ops の `hk-tool-versions.json` に基づく `ツール名@バージョン` の一覧を渡す。mise のキャッシュは復元のみ利用し、保存は `pull_request` 以外のイベント（main の push 等）に限る。PR ごとにキャッシュが保存されて Actions キャッシュの容量を圧迫するのを避けるためである。標準の CI は `pull_request` でのみ動くため、`push` で実行する workflow を別に用意しない限り、キャッシュは保存されない。
+`tools` には repo-ops の `hk-tool-versions.json` に基づく `ツール名@バージョン` の一覧を渡す。mise のキャッシュは復元のみ利用し、保存は `pull_request` 以外のイベント（main の push 等）に限る。PR ごとにキャッシュが保存されて Actions キャッシュの容量を圧迫するのを避けるためである。標準の CI は `push: main` でも起動し、`warm-cache-only: true` で呼んでキャッシュだけを保存する。main で保存したキャッシュは PR から読み込める。
+
+`warm-cache-only`（既定 `false`）が `true` のときは、ツールの準備だけ行い、検査を省く。
 
 ツールの導入が失敗した場合は、`mise install --force` で最大2回まで再試行する（取得元やキャッシュの一時的な不整合への対策）。sha256 などの検証は省かない。
