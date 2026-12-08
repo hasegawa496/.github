@@ -4,6 +4,10 @@ inputs:
   tools:
     description: repo-ops が配布する mise のツール名とバージョン。
     required: true
+  warm-cache-only:
+    description: "true のとき、ツールの準備とキャッシュ保存だけ行い、検査を省く（main の push 用）。"
+    required: false
+    default: "false"
 runs:
   using: composite
   steps:
@@ -18,6 +22,7 @@ runs:
         export_path: false
         add_shims_to_path: false
         # PR ごとに約146MBのキャッシュが増えるのを避け、保存は PR 以外（main の push 等）に限る。
+        # main で保存したキャッシュは PR から読み込める。
         cache_save: ${{ github.event_name != 'pull_request' }}
       env:
         MISE_SKIP_HOOKS: postinstall
@@ -39,6 +44,7 @@ runs:
         done
         exit 1
     - name: PR の変更を検査する
+      if: inputs.warm-cache-only != 'true'
       shell: bash
       env:
         HK_CI_TOOLS: ${{ inputs.tools }}

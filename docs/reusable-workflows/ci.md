@@ -6,7 +6,7 @@
 
 ## 実行条件
 
-`pull_request` でのみ実行する。`push: main` では発火しない（[ADR 0003](../adr/0003-consolidate-verification-into-single-job.md) 決定5）。release-please 系の workflow はこの対象外であり、main への push を起点に動く。
+`pull_request` で検証を実行する。`push: main` でも起動するが、hk のツールを準備して mise のキャッシュを保存するだけで、検証は行わない（[ADR 0003](../adr/0003-consolidate-verification-into-single-job.md) 決定5の例外）。PR はこのキャッシュを読み込み、ツールの取得を省く。release-please 系の workflow は main への push を起点に動く。
 
 ## 入力と権限
 
@@ -15,7 +15,7 @@
 
 ## 挙動
 
-checkout の後、[ShellCheck composite action](../actions/shellcheck.md) と [hk チェック](../actions/hk-check.md) を呼ぶ。`.sh` ファイルがない場合は成功として終了する。
+`pull_request` では、checkout の後、[ShellCheck composite action](../actions/shellcheck.md) と [hk チェック](../actions/hk-check.md) を呼ぶ。`.sh` ファイルがない場合は成功として終了する。`push` では hk チェックを `warm-cache-only: true` で呼ぶ。
 
 ## 位置づけ
 
