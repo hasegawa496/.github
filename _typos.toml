@@ -1,0 +1,4 @@
+# typos (https://github.com/crate-ci/typos) の誤検知を抑制する設定。
+[default.extend-words]
+# arbitre は jactionlint の後継ツール名。arbiter への自動修正を防ぐ。
+arbitre = "arbitre"
