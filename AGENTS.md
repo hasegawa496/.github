@@ -25,7 +25,7 @@
 - `.github/workflows/*-reusable.yml`（Reusable Workflow）
 - `actions/*/action.yml`（composite action）
 - `templates/.github/**`（配布テンプレ）
-- `hk/Shared-v2.pkl`（hk 共通フック設定。配布専用のベースモジュールで、各管理対象リポジトリの `hk.pkl` から `amends` でリモート参照される）
+- `hk/Shared-v3.pkl`（hk 共通フック設定。配布専用のベースモジュールで、各管理対象リポジトリの `hk.pkl` から `amends` でリモート参照される。`hk/Shared-v2.pkl` は切り戻し先として残す）
 - `scripts/sync-workflow-callers.sh` と `scripts/check-workflow-templates.sh`
 - `docs/github-workflow-operations.md`
 - `docs/reusable-workflows.md`
