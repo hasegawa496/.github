@@ -2,8 +2,9 @@ name: hk チェック
 description: PR の変更ファイルとコミットを検査する。
 inputs:
   tools:
-    description: repo-ops が配布する mise のツール名とバージョン。
-    required: true
+    description: mise のツール名とバージョン。既定値は repo-ops の hk-tool-versions.json と一致させる。
+    required: false
+    default: "hk@2.18.0 arbitre@3.1.0 yamllint@1.38.0 shellcheck@0.12.0 shfmt@3.14.1 typos@1.53.0 gitleaks@8.30.1 rumdl@0.3.5 biome@2.6.11"
   warm-cache-only:
     description: "true のとき、ツールの準備とキャッシュ保存だけ行い、検査を省く（main の push 用）。"
     required: false
