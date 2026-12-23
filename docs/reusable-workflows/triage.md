@@ -60,7 +60,9 @@ CLI で `--body` を直接指定して起票する場合は Issue Forms を経�
   6. Project（`project_number` input、既定 12）に Issue を追加する
      - 既に Project に追加済みの item があればそれを再利用し、二重追加はしない
   7. Project の `Priority` / `Size` / `Risk` / `Status` フィールド（Single select）に、
-     正規化できた値**だけ**を独立して設定する。各フィールドは互いに独立に扱い、
+     正規化できた値**だけ**を独立して設定する。値が設定済みのフィールドは上書きしない
+     （起票側や人が先に設定した値を残す。現在値を取得できなければ何も設定せずコメントする）。
+     各フィールドは互いに独立に扱い、
      一部しか取得できない場合（見出しが無い・値が空・選択肢に一致しない・
      フィールド名が不一致など）でも、取得できたものは設定する
      - Project 12 の実際のフィールド名は `Priority`（`優先度` ではない。英語の
@@ -113,7 +115,8 @@ $0.002/分 になる。詳細は [ランナーの選び方](../github-workflow-o
 
 CLI（`gh issue create` や dotclaude `issue-create` Skill）で起票する場合、
 Issue Forms の自動付与（labels / assignees / projects）は発生しない。
-アサインと Project への追加は Triage workflow が行う。
+アサインは Triage workflow が行う。Project への追加と初期値の設定は Triage workflow が行い、
+`issue-create` Skill は Triage を待たずに自分でも行う。
 
 - `labels`: type ラベルを起票時に指定する
 - 本文: `### 優先度` と `### Size` の見出しを、Issue Forms と同じ表記
@@ -122,7 +125,7 @@ Issue Forms の自動付与（labels / assignees / projects）は発生しない
   `critical` を含める。
   見出し名・選択値の表記が変わると Triage workflow が値を抽出できず、
   フォールバックコメントが付くだけで Project フィールドは更新されない
-- 外部待ち: 起票側が open な依存先を blocked by に登録し、Triage が初期値を設定した後に Status を外部待ちにする。
+- 外部待ち: 起票側が open な依存先を blocked by に登録し、Status を外部待ちにする。Triage は設定済みの値を上書きしないため、順序は問わない。
 
 Triage workflow は、この本文フォーマットが守られている前提で
 **Project への追加とフィールドの初期値の設定の両方** を担当する。

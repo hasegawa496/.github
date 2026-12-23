@@ -5,7 +5,8 @@
 #     CLI 起票（gh issue create）を補完する。既にアサイン済みなら何もしない）
 #   - Issue 作成時に Project（Projects v2）へ自動追加
 #   - 起票時（opened）に一度だけ、Issue フォームの入力内容から Project のフィールドの
-#     初期値を入れる（優先度/Size/リスク/Status）。以後は Project を正本にする
+#     初期値を入れる（優先度/Size/リスク/Status）。以後は Project を正本にする。
+#     設定済みのフィールドは上書きしない
 #
 # 前提:
 #   - Projects v2 に以下のフィールドが存在すること
@@ -250,6 +251,26 @@ jobs:
             item_id="$(jq -r '.data.addProjectV2ItemById.item.id // empty' <<<"$add_json")"
           fi
 
+          # 起票側（issue-create）や人が先に設定した値は上書きしないため、設定済みのフィールド名を調べる。
+          # GraphQL の変数（$owner など）は shell で展開しない
+          # shellcheck disable=SC2016
+          values_query='
+            query($itemId:ID!){
+              node(id:$itemId){
+                ... on ProjectV2Item {
+                  fieldValues(first:50){
+                    nodes {
+                      ... on ProjectV2ItemFieldSingleSelectValue { field { ... on ProjectV2FieldCommon { name } } }
+                    }
+                  }
+                }
+              }
+            }'
+          if ! set_fields="$(GH_TOKEN="${PROJECT_TOKEN}" gh api graphql -f query="$values_query" -F itemId="${item_id}" --jq '.data.node.fieldValues.nodes[].field.name // empty' 2>/dev/null)"; then
+            comment "Project のフィールドの現在値を確認できなかったため、初期値は設定していません。\n\nIssue: ${issue_url}"
+            exit 0
+          fi
+
           # Projectへの追加はここまでで完了。各フィールドは互いに独立して扱い、
           # 一部だけ取得できた場合もその分だけを設定する。
           # GraphQL の変数（$owner など）は shell で展開しない
@@ -280,6 +301,9 @@ jobs:
 
           set_select() {
             local label="$1" field_name="$2" value="$3" field_id option_id
+            if grep -qxF -- "$field_name" <<<"$set_fields"; then
+              return
+            fi
             field_id="$(field_id_by_name "$field_name")"
             if [[ -z "$value" ]]; then
               notes+=("${label}: Issue フォームから取得できませんでした")
