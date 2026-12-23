@@ -3,7 +3,7 @@
 #
 # 初期テンプレートは hasegawa496/.github の templates/.github/workflows/ci.yml。
 # 配布は name: CI を持つ workflow がないリポジトリへの初回のみで、
-# 既存の CI には repos apply が hk の設定を追記する。
+# 既存の CI には repos apply が hk のステップを追記する。
 
 # name は変更しない。Dependabot Auto-merge が「CI」という名前の workflow の
 # 完了を発火トリガーにしているため、改名すると自動マージが動かなくなる。
@@ -12,9 +12,6 @@ name: CI
 
 on:
   pull_request:
-  # main の push は hk のツールのキャッシュを保存するためだけに動く（検査は PR で行う）。
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -37,6 +34,3 @@ jobs:
       - uses: hasegawa496/.github/actions/shellcheck@main
         if: github.event_name == 'pull_request'
       - uses: hasegawa496/.github/actions/hk-check@main
-        with:
-          tools: "@HK_CI_TOOLS@"
-          warm-cache-only: ${{ github.event_name == 'push' }}
