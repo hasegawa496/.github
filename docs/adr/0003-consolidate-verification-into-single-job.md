@@ -77,6 +77,8 @@ CI は `pull_request` だけで発火させる。PR でグリーンだったコ�
 
 追記（Issue 125）: hk のツールの mise キャッシュを PR から読み込めるようにするため、`push: main` でキャッシュの保存だけを行う。検証は行わない。PR ごとのキャッシュは他の PR から読めず、毎回ツールを取得していたためである。
 
+追記（2026-12-23）: 上の追記の例外を取り消し、`push: main` を廃止する。main の push のたびのジョブ起動と、それに連鎖する Dependabot Auto-merge の起動が Actions の無料枠を消費したためである。PR ではキャッシュが無ければ毎回ツールを導入する。出典は `hasegawa496/repo-ops#463`。
+
 ### 6. composite action の命名と対応関係を定める
 
 ADR 0001 の Reusable Workflow の規約に、composite action の規約を追加する。

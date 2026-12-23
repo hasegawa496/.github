@@ -6,7 +6,7 @@
 
 ## 実行条件
 
-`pull_request` で検証を実行する。`push: main` でも起動するが、hk のツールを準備して mise のキャッシュを保存するだけで、検証は行わない（[ADR 0003](../adr/0003-consolidate-verification-into-single-job.md) 決定5の例外）。PR はこのキャッシュを読み込み、ツールの取得を省く。release-please 系の workflow は main への push を起点に動く。
+`pull_request` だけで検証を実行する。`push: main` では起動しない（[ADR 0003](../adr/0003-consolidate-verification-into-single-job.md) 決定5）。release-please 系の workflow は main への push を起点に動く。
 
 ## 入力と権限
 
@@ -15,9 +15,9 @@
 
 ## 挙動
 
-`pull_request` では、checkout の後、[ShellCheck composite action](../actions/shellcheck.md) と [hk チェック](../actions/hk-check.md) を呼ぶ。`.sh` ファイルがない場合は成功として終了する。`push` では hk チェックを `warm-cache-only: true` で呼ぶ。
+`pull_request` では、checkout の後、[ShellCheck composite action](../actions/shellcheck.md) と [hk チェック](../actions/hk-check.md) を呼ぶ。`.sh` ファイルがない場合は成功として終了する。hk チェックの `tools` は指定せず、action の既定値を使う。
 
 ## 位置づけ
 
 - Reusable Workflow ではなく、配布テンプレート `templates/.github/workflows/ci.yml` のみを持つ命名規約の例外である（経緯は [ADR 0002](../adr/0002-template-distribution-and-ci-name.md)）。
-- `repo-ops` の `apply` は、`name: CI` を持つ workflow が存在しないリポジトリにだけ配布する。hk のステップとツールの版は既存 CI にも反映する。既存の `CI` は実検証を含みリポジトリ固有になるため上書きしない（[ADR 0003](../adr/0003-consolidate-verification-into-single-job.md) 決定7）。
+- `repo-ops` の `apply` は、`name: CI` を持つ workflow が存在しないリポジトリにだけ配布する。hk のステップは既存 CI にも反映し、旧標準の `tools:`・`warm-cache-only`・`push: main` は取り除く。既存の `CI` は実検証を含みリポジトリ固有になるため上書きしない（[ADR 0003](../adr/0003-consolidate-verification-into-single-job.md) 決定7）。
