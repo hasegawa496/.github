@@ -91,5 +91,3 @@ if ! has_ci_workflow; then
 fi
 
 echo "OK: templates/ から自己利用設定を同期しました（$mode）"
-
-# 確認用の変更
