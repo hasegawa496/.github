@@ -25,29 +25,14 @@ hooks {
             }
         }
     }
-    // hk/Shared-v3.pkl と hk/Shared-v4.pkl は各管理対象リポジトリの hk.pkl から amends されるが、
-    // hk はリモート import を含む設定を ~/.cache/hk にキャッシュし、時間による失効が無い。
-    // このクローンでどちらかの変更を取り込む git merge（PR マージ後の git pull 等）が
-    // 起きたときにキャッシュを自動でクリアし、更新が反映されない事故を防ぐ。
-    // post-merge のステップは glob によるファイルフィルタがマージ差分ではなく作業ツリーの
-    // 変更ファイルを見てしまい常に空集合になるため使えない。check コマンド側で
-    // ORIG_HEAD..HEAD の差分を見て対象ファイルの有無を判定する。
-    ["post-merge"] {
-        steps {
-            ["clear_hk_cache"] {
-                check = "git diff --name-only ORIG_HEAD HEAD 2>/dev/null | grep -qE '^hk/Shared-v[34][.]pkl$' && hk cache clear || true"
-            }
-        }
-    }
-    // post-merge だけでは、default branch がどの worktree でも checkout されていない
-    // 状態で local main の ref だけを直接更新する運用（例: git-cleanup.sh の
-    // sync_default_branch が `git update-ref` にフォールバックするケース）を取りこぼす。
-    // git update-ref はフックを経由しないため、その後 `git switch main` 等で checkout
-    // し直した時点の post-checkout で改めて2つのファイルの差分を確認する。
+    // hk/Shared-v*.pkl の変更後のキャッシュ消去は scripts/post-merge が行う。pull では共通フックの
+    // post-merge が起動する。git-cleanup などが `git update-ref` で main を進めた後は post-merge が
+    // 起きないため、`git switch main` の post-checkout から同じ処理を起動する。
     ["post-checkout"] {
         steps {
-            ["clear_hk_cache"] {
-                check = "[ '{{ is_branch_checkout }}' = 'true' ] && git diff --name-only '{{ prev_head }}' '{{ new_head }}' 2>/dev/null | grep -qE '^hk/Shared-v[34][.]pkl$' && hk cache clear || true"
+            ["refresh_after_checkout"] {
+                hide = true
+                check = "[ '{{ is_branch_checkout }}' != 'true' ] || hk run post-merge 0"
             }
         }
     }
