@@ -27,6 +27,7 @@
 - `templates/.github/**`（配布テンプレ）
 - `hk/Shared-v3.pkl`・`hk/Shared-v4.pkl`（hk 共通フック設定。配布専用のベースモジュールで、各管理対象リポジトリの `hk.pkl` から `amends` でリモート参照される。v4 への移行の仕様は `hasegawa496/repo-ops` の `docs/design/unified-checks.md` にある）
 - `scripts/sync-workflow-callers.sh` と `scripts/check-workflow-templates.sh`
+- `scripts/post-merge`（`hk/Shared-v*.pkl` の変更後の hk キャッシュ消去。新しい共通設定はこの名前の形にすると対象になる）
 - `docs/github-workflow-operations.md`
 - `docs/reusable-workflows.md`
 - `docs/reusable-workflows/*.md`
