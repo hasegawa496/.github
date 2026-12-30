@@ -1,0 +1,77 @@
+#!/usr/bin/env -S uv run --no-project --script
+"""共通 hk 設定（hk/Shared-v*.pkl）が変わったら、配信の反映を待って hk のキャッシュを消す。
+
+hasegawa496/repo-ops の docs/design/post-merge-refresh.md に従う最新化処理。
+hk はリモート参照した設定を時間で失効しないキャッシュに持つ。
+"""
+
+import hashlib
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+BASE_URL = "https://raw.githubusercontent.com/hasegawa496/.github/refs/heads/main/hk/"
+STAMP = Path(".git/post-merge.hkcache")  # 前回キャッシュを消したときの設定の印
+ATTEMPTS = 32  # 配信には最長5分のキャッシュがある
+INTERVAL = 10
+# hk のキャッシュは2か所ある。None は hk の既定の保存先（~/.cache/hk）
+CACHE_DIRS = (None, "/mnt/data/cache/hk")  # 後者は dotclaude の cache-env.sh が使う
+
+
+def log(message):
+    print(message, flush=True)
+
+
+def wait_until_served(files):
+    """配信内容がすべて手元と一致するまで待つ。一致しなければ理由を出して失敗する。"""
+    reason = ""
+    for attempt in range(ATTEMPTS):
+        if attempt:
+            time.sleep(INTERVAL)
+        try:
+            for name, content in files.items():
+                with urllib.request.urlopen(BASE_URL + name, timeout=10) as response:
+                    if response.read() != content:
+                        reason = f"{name} の配信内容が手元の main と一致しない"
+                        break
+            else:
+                return
+        except OSError as error:
+            reason = f"配信内容を取得できない: {error}"
+    sys.exit(f"hk のキャッシュを消さなかった。{reason}")
+
+
+def clear_caches():
+    """両方の保存先を消す。片方でも失敗したら例外で終わり、印は残さない。"""
+    env = {k: v for k, v in os.environ.items() if k != "HK_CACHE_DIR"}
+    for cache_dir in CACHE_DIRS:
+        label = cache_dir or "hk の既定の保存先"
+        if cache_dir and not Path(cache_dir).is_dir():
+            log(f"保存先が無いため対象外: {label}")
+            continue
+        extra = {"HK_CACHE_DIR": cache_dir} if cache_dir else {}
+        subprocess.run(["hk", "cache", "clear"], env=env | extra, check=True)
+        log(f"キャッシュを消した: {label}")
+
+
+def main():
+    files = {p.name: p.read_bytes() for p in sorted(Path("hk").glob("Shared-v*.pkl"))}
+    if not files:
+        sys.exit("hk/Shared-v*.pkl が無い")
+    digest = "".join(
+        f"{hashlib.sha256(content).hexdigest()}  {name}\n"
+        for name, content in files.items()
+    )
+    if STAMP.exists() and STAMP.read_text() == digest:
+        log("共通 hk 設定は変わっていないため、キャッシュを消さない")
+        return
+    wait_until_served(files)
+    clear_caches()
+    STAMP.write_text(digest)
+
+
+if __name__ == "__main__":
+    main()
