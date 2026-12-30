@@ -1,0 +1,302 @@
+amends "package://github.com/jdx/hk/releases/download/v2.13.0/hk@2.13.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.13.0/hk@2.13.0#/Builtins.pkl"
+
+// 検査の一覧は fix と check の2つにまとめ、フックと GitHub Actions はそれを呼ぶ。
+// 仕様は hasegawa496/repo-ops の docs/design/unified-checks.md にある。
+
+// Windows の hk は、`shell` を指定しない文字列コマンドを cmd.exe で実行する。POSIX sh の構文や
+// 引用符を使うステップ（組み込みの typos を含む）には sh を指定する。値は Linux・macOS の
+// 既定と同じである。Windows では Git for Windows の `Git\bin` を PATH に置いて sh を解決する
+// （hasegawa496/machine-setup-windows の bootstrap.ps1 が追加する）。argv 形式のコマンドには指定できない。
+local posixShell = "sh -o errexit -c"
+
+// リポジトリ内に ruff の設定が1つでもあれば ruff の探索に任せ、無いときだけ共通の規則と桁数を渡す。
+// --isolated は、親ディレクトリや利用者個人の設定を読まないために付ける。
+local ruffHasConfig = #"[ -n "$(git ls-files -co --exclude-standard -- '*ruff.toml')" ] || git grep -q --untracked '^\[tool\.ruff' -- '*pyproject.toml'"#
+local ruffRules = "if " + ruffHasConfig + "; then set --; else set -- --isolated --select E4,E7,E9,F; fi"
+local ruffFormat = "if " + ruffHasConfig + "; then set --; else set -- --isolated --line-length 120; fi"
+
+local linters = new Mapping<String, Step> {
+    // arbitre の既定プロファイルは security・policy 規則を含む。unpinned-uses だけを共通で無視する。
+    //   unpinned-uses: 再利用 workflow の呼び出しは ADR 0001 で @main 固定とし、Action の版は
+    //   Dependabot が追従する設計のため、SHA 固定は行わない（hasegawa496/repo-ops の Issue #330・#353）。
+    // 他の規則は配布テンプレートを直して解消済みである。dependabot-automerge.yml の workflow_run
+    // （dangerous-triggers）だけは設計上必要なので、テンプレート側で理由付きの個別無視を置いている。
+    // 個別のリポジトリの指摘は直すか、`# arbitre ignore=<規則>` コメントの直前に理由を書く。
+    // ShellCheck は標準のツールに含めないため、`run:` の中のシェルは既定で検査しない。検査するリポジトリは、
+    // hk.pkl の env で ARBITRE_SHELLCHECK に shellcheck を指定する。`--shellcheck` を省くと、
+    // ShellCheck の mise の shim だけがある端末で、版を宣言していないリポジトリの検査が失敗する。
+    ["arbitre"] = (Builtins.jactionlint) {
+        shell = posixShell
+        check = #"arbitre --shellcheck="${ARBITRE_SHELLCHECK-}" --format gcc --ignore unpinned-uses {{ files }}"#
+        check_diff = #"hk util sarif-diff -- arbitre --shellcheck="${ARBITRE_SHELLCHECK-}" --format sarif --ignore unpinned-uses {{ files }}"#
+        fix = #"arbitre --shellcheck="${ARBITRE_SHELLCHECK-}" --fix --ignore unpinned-uses {{ files }}"#
+    }
+    // Builtins.check_added_large_files は既定 500KB 超のステージ済みファイルを
+    // 一律で弾くが、diff の大きさではなく最終的なファイルサイズを見ているため、
+    // 新規追加かどうかに関わらず既存ファイルの通常の更新（依存追加による
+    // package-lock.json の更新等）でも継続的に失敗する。生成物として肥大化する
+    // ロックファイル群はこのチェックの対象外にする。画像も意図して置くもので、
+    // 500KB の上限は誤検知になるため対象外にする。
+    ["check_added_large_files"] = (Builtins.check_added_large_files) {
+        exclude = List(
+            "**/package-lock.json",
+            "**/yarn.lock",
+            "**/pnpm-lock.yaml",
+            "**/Cargo.lock",
+            "**/poetry.lock",
+            "**/uv.lock",
+            "**/composer.lock",
+            "**/Gemfile.lock",
+            "**/*.png",
+            "**/*.jpg",
+            "**/*.jpeg",
+            "**/*.webp",
+            "**/*.gif",
+        )
+    }
+    ["check_merge_conflict"] = Builtins.check_merge_conflict
+    // YAML の整形は Biome に統一する（hasegawa496/repo-ops の Issue #343）。
+    // lint は yamllint が持ち続けるため、Biome の lint が走る `biome check` ではなく
+    // `biome format` を使う。Builtins.biome は JS/TS/JSON も対象にするが、それらの整形・lint
+    // 方針はリポジトリごとの biome.json と npm スクリプトに任せ、ここでは YAML に限る。
+    // Markdown は本文の `.*?` を `._?` に書き換えるなど内容が壊れるため対象にせず、
+    // rumdl だけで検査する（docs/adr/0006-exclude-markdown-from-biome.md）。
+    // 整形の設定は yamllint と同じくコマンドのオプションで渡し、各リポジトリに
+    // biome.json を置かなくても同じ結果にする（Biome の既定のタブではなくスペース）。
+    // hk は Git 管理下のファイルだけを渡すため、.gitignore の参照は要らない。
+    // リポジトリに biome.json があれば、ここで渡していない設定（除外など）はそちらが効く。
+    ["biome_format"] = new Step {
+        shell = posixShell
+        glob = List("**/*.yml", "**/*.yaml")
+        check = "biome format --no-errors-on-unmatched --indent-style=space {{ files }}"
+        fix = "biome format --no-errors-on-unmatched --indent-style=space --write {{ files }}"
+    }
+    ["detect_private_key"] = Builtins.detect_private_key
+    // MD013（行長制限）はデフォルト有効だが、rumdl check --fix / rumdl fmt の
+    // どちらでも自動修正されず、行折り返しをしていない既存のプロース中心の
+    // Markdown資産（AGENTS.md・ADR等）を組織全体で継続的にcheck失敗させる。
+    // MD076（リスト項目間の空行の統一）も無効化する。rumdl 0.3.5 以降、項目の中に空行で区切った
+    // ブロック（コードブロック等）を持つリストは全項目の間に空行を求めるようになり、見た目の揃えだけの
+    // ために既存のリストを組織全体で書き換えることになるため。
+    // MD033（インライン HTML 禁止）は、テーブルのセル内の改行に使う `<br>` だけを許可する。
+    // Markdown のテーブルにはセル内改行の記法が無く、`<br>` が唯一の手段のため。
+    // MD041（先頭行が見出し）も無効化する。`.claude/CLAUDE.md` の import 行、PR テンプレート、
+    // AGENTS.md の断片、タグで始まる Skill など配布物で例外が続き、例外の管理が規則の価値を上回るため。
+    // Builtins.rumdl の glob・テストはそのまま流用し、check・check_diff・fix のコマンドにのみ
+    // --disable MD013,MD076,MD041 と MD033 の許可要素を追加する。
+    ["rumdl"] = (Builtins.rumdl) {
+        shell = posixShell
+        check = #"rumdl check --disable MD013,MD076,MD041 --config 'MD033.allowed-elements = ["br"]' {{ files }}"#
+        check_diff = #"rumdl check --disable MD013,MD076,MD041 --config 'MD033.allowed-elements = ["br"]' --diff {{ files }}"#
+        fix = #"rumdl check --disable MD013,MD076,MD041 --config 'MD033.allowed-elements = ["br"]' --fix {{ files }}"#
+    }
+    // 拡張子の無いファイルは shebang で選ぶ。`uv run python` の形は Python と判定されないため、
+    // スクリプトの shebang は `#!/usr/bin/env -S uv run --script` とする。
+    ["ruff"] = new Step {
+        shell = posixShell
+        types = List("python")
+        check = ruffRules + "\nruff check --force-exclude \"$@\" -- {{ files }}"
+        fix = ruffRules + "\nruff check --force-exclude --fix \"$@\" -- {{ files }}"
+    }
+    // import を消した後の空行なども整えるため、lint の修正の後に動かす。
+    ["ruff_format"] = new Step {
+        shell = posixShell
+        types = List("python")
+        depends = "ruff"
+        check = ruffFormat + "\nruff format --force-exclude --check \"$@\" -- {{ files }}"
+        fix = ruffFormat + "\nruff format --force-exclude \"$@\" -- {{ files }}"
+    }
+    // リモートから参照されるため、共通の許可語を一時設定として渡す。利用先の設定も typos が読み込む。
+    ["typos"] = (Builtins.typos) {
+        shell = posixShell
+        check = #"""
+            config=$(mktemp); trap 'rm -f "$config"' 0; printf '[default.extend-words]\narbitre = "arbitre"\n' > "$config"; typos --force-exclude --config "$config" {{ files }}
+            """#
+        check_diff = #"""
+            config=$(mktemp); trap 'rm -f "$config"' 0; printf '[default.extend-words]\narbitre = "arbitre"\n' > "$config"; status=0; output=$(typos --force-exclude --config "$config" --diff {{ files }}) || status=$?; [ -z "$output" ] && exit "$status"; printf "%s" "$output"; exit 1
+            """#
+        fix = #"""
+            config=$(mktemp); trap 'rm -f "$config"' 0; printf '[default.extend-words]\narbitre = "arbitre"\n' > "$config"; typos --force-exclude --config "$config" --write-changes {{ files }}
+            """#
+    }
+    // line-length（既定80文字）とdocument-start（`---`必須）は、GitHub Actions
+    // ワークフローやdependabot.yml等の既存YAML資産を組織全体で継続的にcheck失敗
+    // させるスタイル規則のため無効化する。truthyはGitHub Actionsの`on:`キー等、
+    // GitHub自身が推奨する記法と衝突するキー側の検査のみをcheck-keys: falseで
+    // 無効化し、`enabled: yes`のような値側の誤字検知は維持する
+    // （yamllint 1.38.0でcheck-keysオプション利用可）。
+    // comments.min-spaces-from-content（既定2）は、Biome 2.6 の YAML 整形が
+    // インラインコメント前を半角1スペースに統一するため、1へ緩める。整形は
+    // Biome に任せ、yamllint は他の規則の検査を続ける。
+    // Builtins.yamllint のglob・--strictはそのまま流用し、コマンドにのみ
+    // -d インライン設定を追加する。
+    ["yamllint"] = (Builtins.yamllint) {
+        check = #"""
+            yamllint --strict -d "{extends: default, rules: {line-length: disable, document-start: disable, truthy: {check-keys: false}, comments: {min-spaces-from-content: 1}}}" {{ files }}
+            """#
+    }
+}
+
+// bash は凍結し、直す必要が出たら Python に移す。追加・変更・改名を失敗にし、削除は許可する。
+// main との分岐点からの差分を見るため、変更していない bash は `hk check --all` でも失敗しない。
+// マージの途中では MERGE_HEAD を基準にし、main 側で変わった bash を自分の変更と誤らないようにする。
+// 例外は、リポジトリの hk.pkl の pre-commit と check で、このステップの exclude に理由を添えて書く。
+local frozenShell = new Step {
+    shell = posixShell
+    match_any = List(
+        new FileSelector { glob = List("**/*.sh", "**/*.bash", "**/*.bats", "**/*.sh.tmpl") },
+        new FileSelector { types = List("sh", "bash") }
+    )
+    check = #"""
+        head=HEAD; ! git rev-parse -q --verify MERGE_HEAD >/dev/null || head=MERGE_HEAD
+        base=$(git merge-base origin/main "$head") || { echo "origin/main との分岐点を取得できない"; exit 2; }
+        files=$(git diff --name-only --no-renames --diff-filter=d "$base" -- {{ files }} && git ls-files --others --exclude-standard -- {{ files }})
+        [ -z "$files" ] || { echo "bash は凍結しているため、追加・変更できない。Python に移す:"; echo "$files"; exit 1; }
+        """#
+}
+
+// Builtins.gitleaks は `gitleaks dir` に複数のファイルを渡すが、`gitleaks dir` は引数を1つしか
+// 受け付けず、リポジトリ全体を走査してしまう。このため `gitleaks git` を使う。
+// コミット時はステージ済みの差分、check では全ブランチのコミット履歴を見る。
+// ファイルごとに `gitleaks dir` を起動すると数分かかるため、未コミットのファイルは check では見ない。
+local gitleaksPreCommit = new Step {
+    types = List("text")
+    check = "gitleaks git --staged --redact --verbose --no-banner"
+}
+
+local gitleaksHistory = new Step {
+    check = "gitleaks git --redact --verbose --no-banner"
+}
+
+// リポジトリの mise.toml にある test タスクを呼ぶ。無ければ表示して省く。
+// `*.md` を検査の対象にするリポジトリは、hk.pkl の check で glob と exclude を変える。
+local miseTest = new Step {
+    shell = posixShell
+    exclude = List("**/*.md")
+    check = #"""
+        # 親ディレクトリの mise.toml とグローバル設定にある test を使わない
+        MISE_CEILING_PATHS=$(dirname "$PWD"); export MISE_CEILING_PATHS
+        tasks=$(mise tasks ls --no-global --name-only) || { echo "mise のタスク一覧を取得できない"; exit 1; }
+        printf '%s\n' "$tasks" | grep -qx test || { echo "test タスクが無いため省いた"; exit 0; }
+        [ -z "${HK_MISE_TEST:-}" ] || { echo "test タスクから hk を呼んでいるため中止する"; exit 1; }
+        # git がフックに渡す GIT_DIR などを外し、テストが作る一時リポジトリへの操作がここに向かないようにする
+        unset $(git rev-parse --local-env-vars)
+        HK_MISE_TEST=1 mise run test
+        """#
+}
+
+hooks {
+    ["pre-commit"] {
+        fix = true
+        stash = "git"
+        steps {
+            for (name, step in linters) {
+                [name] = step
+            }
+            ["frozen_shell"] = frozenShell
+            ["gitleaks"] = gitleaksPreCommit
+        }
+    }
+    // 修正だけを行う。`mise run fix` は、この後に `hk check --all` を続けて流す。
+    ["fix"] {
+        fix = true
+        steps {
+            for (name, step in linters) {
+                [name] = step
+            }
+        }
+    }
+    // プッシュフックと GitHub Actions（actions/hk-check）も、この一覧を使う。
+    // リポジトリ固有の lint・型検査は、hk.pkl のこの一覧に1回だけ書く。
+    ["check"] {
+        steps {
+            for (name, step in linters) {
+                [name] = step
+            }
+            ["frozen_shell"] = frozenShell
+            ["gitleaks"] = gitleaksHistory
+            ["test"] = miseTest
+        }
+    }
+    ["pre-push"] {
+        steps {
+            ["no_push_to_protected_branch"] = new Step {
+                shell = posixShell
+                stdin = "{{ hook_stdin }}"
+                check = "! awk '{print $3}' | grep -qE '^refs/heads/(main|master)$'"
+            }
+            // 文書だけの変更は差分を、それ以外（削除と改名を含む）は全件を検査する。
+            // 差分だけにすると、コードの削除だけの変更で対象が0件になり、テストが動かない。
+            // actions/hk-check にも同じ判定がある。
+            ["check"] = new Step {
+                shell = posixShell
+                depends = "no_push_to_protected_branch"
+                check = #"""
+                    exec </dev/null
+                    base=$(git merge-base origin/main HEAD) || base=
+                    [ -n "$base" ] || exec hk check --check --all
+                    changed=$(git diff --name-only --no-renames "$base" HEAD)
+                    if printf '%s\n' "$changed" | grep -qEv '[.]md$|^$'; then hk check --check --all; else hk check --check --from-ref "$base" --to-ref HEAD; fi
+                    """#
+            }
+        }
+    }
+    // 主の作業ツリーで main が進んだら、リポジトリの最新化処理（scripts/post-merge）を裏で実行する。
+    // 仕様は hasegawa496/repo-ops の docs/design/post-merge-refresh.md にある。
+    ["post-merge"] {
+        steps {
+            ["post_merge_refresh"] = new Step {
+                shell = posixShell
+                // 対象外のときに hk が何も表示しないよう、条件は condition で判定する
+                condition = #"exec_ok('[ -x scripts/post-merge ] && [ -d .git ] && [ "$(git branch --show-current)" = main ] && command -v systemd-run')"#
+                hide = true
+                check = #"""
+                    name=post-merge-$(basename "$PWD")
+                    systemd-run --user --quiet --collect --nice=10 --unit="$name-$(git rev-parse --short HEAD)" \
+                        --description="$name" -p SyslogIdentifier="$name" --working-directory="$PWD" sh -c '
+                        exec 9>.git/post-merge.lock
+                        flock 9
+                        while :; do
+                            # autostash 付きの pull では、フックの終了後に git が変更を書き戻す。それを待つ
+                            while [ -e .git/MERGE_AUTOSTASH ]; do sleep 0.2; done
+                            # 以後に HEAD が動いたことを検出するため、ブランチとコミットより先に読む
+                            moved=$(tail -n 1 .git/logs/HEAD)
+                            # 排他を待つ間や実行中に、別のブランチへ切り替えられることがある
+                            if [ "$(git branch --show-current)" != main ]; then
+                                echo "main を開いていないため実行しない"
+                                exit 0
+                            fi
+                            head=$(git rev-parse HEAD)
+                            if [ "$head" = "$(cat .git/post-merge.done 2>/dev/null)" ]; then exit 0; fi
+                            if [ -n "$(git status --porcelain)" ]; then
+                                reason="未コミットの変更か未追跡ファイルがあるため実行しなかった"
+                                break
+                            fi
+                            # 実行を始めたら古い印を残さない（成果物は上書きされるため）
+                            rm -f .git/post-merge.done
+                            echo "開始: $head"
+                            reason=
+                            timeout 30m mise x -- scripts/post-merge 9>&- || reason="scripts/post-merge が失敗した"
+                            # HEAD が一度でも動いたら結果を使わず、最新の main でやり直す
+                            if [ "$(tail -n 1 .git/logs/HEAD)" != "$moved" ]; then
+                                echo "実行中に HEAD が動いたためやり直す"
+                                continue
+                            fi
+                            if [ -z "$reason" ] && [ -n "$(git status --porcelain)" ]; then
+                                reason="実行中に作業ツリーが変わった"
+                            fi
+                            [ -z "$reason" ] || break
+                            echo "$head" >.git/post-merge.done
+                            echo "完了: $head"
+                            exit 0
+                        done
+                        echo "$reason: $head" >&2
+                        notify-send -u critical "$1" "$reason。ログ: journalctl --user -t $1"
+                        exit 1
+                    ' sh "$name"
+                    """#
+            }
+        }
+    }
+}

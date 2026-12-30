@@ -25,7 +25,7 @@
 - `.github/workflows/*-reusable.yml`（Reusable Workflow）
 - `actions/*/action.yml`（composite action）
 - `templates/.github/**`（配布テンプレ）
-- `hk/Shared-v3.pkl`（hk 共通フック設定。配布専用のベースモジュールで、各管理対象リポジトリの `hk.pkl` から `amends` でリモート参照される）
+- `hk/Shared-v3.pkl`・`hk/Shared-v4.pkl`（hk 共通フック設定。配布専用のベースモジュールで、各管理対象リポジトリの `hk.pkl` から `amends` でリモート参照される。v4 への移行の仕様は `hasegawa496/repo-ops` の `docs/design/unified-checks.md` にある）
 - `scripts/sync-workflow-callers.sh` と `scripts/check-workflow-templates.sh`
 - `docs/github-workflow-operations.md`
 - `docs/reusable-workflows.md`
