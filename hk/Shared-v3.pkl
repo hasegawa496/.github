@@ -204,4 +204,61 @@ hooks {
             }
         }
     }
+    // 主の作業ツリーで main が進んだら、リポジトリの最新化処理（scripts/post-merge）を裏で実行する。
+    // 仕様は hasegawa496/repo-ops の docs/design/post-merge-refresh.md にある。
+    ["post-merge"] {
+        steps {
+            ["post_merge_refresh"] = new Step {
+                shell = posixShell
+                // 対象外のときに hk が何も表示しないよう、条件は condition で判定する
+                condition = #"exec_ok('[ -x scripts/post-merge ] && [ -d .git ] && [ "$(git branch --show-current)" = main ] && command -v systemd-run')"#
+                hide = true
+                check = #"""
+                    name=post-merge-$(basename "$PWD")
+                    systemd-run --user --quiet --collect --nice=10 --unit="$name-$(git rev-parse --short HEAD)" \
+                        --description="$name" -p SyslogIdentifier="$name" --working-directory="$PWD" sh -c '
+                        exec 9>.git/post-merge.lock
+                        flock 9
+                        while :; do
+                            # autostash 付きの pull では、フックの終了後に git が変更を書き戻す。それを待つ
+                            while [ -e .git/MERGE_AUTOSTASH ]; do sleep 0.2; done
+                            # 以後に HEAD が動いたことを検出するため、ブランチとコミットより先に読む
+                            moved=$(tail -n 1 .git/logs/HEAD)
+                            # 排他を待つ間や実行中に、別のブランチへ切り替えられることがある
+                            if [ "$(git branch --show-current)" != main ]; then
+                                echo "main を開いていないため実行しない"
+                                exit 0
+                            fi
+                            head=$(git rev-parse HEAD)
+                            if [ "$head" = "$(cat .git/post-merge.done 2>/dev/null)" ]; then exit 0; fi
+                            if [ -n "$(git status --porcelain)" ]; then
+                                reason="未コミットの変更か未追跡ファイルがあるため実行しなかった"
+                                break
+                            fi
+                            # 実行を始めたら古い印を残さない（成果物は上書きされるため）
+                            rm -f .git/post-merge.done
+                            echo "開始: $head"
+                            reason=
+                            timeout 30m mise x -- scripts/post-merge 9>&- || reason="scripts/post-merge が失敗した"
+                            # HEAD が一度でも動いたら結果を使わず、最新の main でやり直す
+                            if [ "$(tail -n 1 .git/logs/HEAD)" != "$moved" ]; then
+                                echo "実行中に HEAD が動いたためやり直す"
+                                continue
+                            fi
+                            if [ -z "$reason" ] && [ -n "$(git status --porcelain)" ]; then
+                                reason="実行中に作業ツリーが変わった"
+                            fi
+                            [ -z "$reason" ] || break
+                            echo "$head" >.git/post-merge.done
+                            echo "完了: $head"
+                            exit 0
+                        done
+                        echo "$reason: $head" >&2
+                        notify-send -u critical "$1" "$reason。ログ: journalctl --user -t $1"
+                        exit 1
+                    ' sh "$name"
+                    """#
+            }
+        }
+    }
 }
