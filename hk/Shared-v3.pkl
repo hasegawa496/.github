@@ -86,16 +86,20 @@ local linters = new Mapping<String, Step> {
     }
     ["shfmt"] = (Builtins.shfmt) { shell = posixShell }
     // リモートから参照されるため、共通の許可語を一時設定として渡す。利用先の設定も typos が読み込む。
+    // ファイル一覧はコマンド行に展開せず標準入力で渡し、xargs で分割する。Windows の sh は
+    // 約 8191 文字を超える引数を切り詰め、typos が `argument ... is not found`（終了コード 64）で
+    // 失敗するため。対象ファイルが増えると一覧が上限を超える（`hasegawa496/dotclaude#773`）。
     ["typos"] = (Builtins.typos) {
         shell = posixShell
+        stdin = "{{ files_list | join(sep='\n') }}"
         check = #"""
-            config=$(mktemp); trap 'rm -f "$config"' 0; printf '[default.extend-words]\narbitre = "arbitre"\n' > "$config"; typos --force-exclude --config "$config" {{ files }}
+            config=$(mktemp); trap 'rm -f "$config"' 0; printf '[default.extend-words]\narbitre = "arbitre"\n' > "$config"; tr '\n' '\0' | xargs -0 typos --force-exclude --config "$config"
             """#
         check_diff = #"""
-            config=$(mktemp); trap 'rm -f "$config"' 0; printf '[default.extend-words]\narbitre = "arbitre"\n' > "$config"; status=0; output=$(typos --force-exclude --config "$config" --diff {{ files }}) || status=$?; [ -z "$output" ] && exit "$status"; printf "%s" "$output"; exit 1
+            config=$(mktemp); trap 'rm -f "$config"' 0; printf '[default.extend-words]\narbitre = "arbitre"\n' > "$config"; status=0; output=$(tr '\n' '\0' | xargs -0 typos --force-exclude --config "$config" --diff) || status=$?; [ -z "$output" ] && exit "$status"; printf "%s" "$output"; exit 1
             """#
         fix = #"""
-            config=$(mktemp); trap 'rm -f "$config"' 0; printf '[default.extend-words]\narbitre = "arbitre"\n' > "$config"; typos --force-exclude --config "$config" --write-changes {{ files }}
+            config=$(mktemp); trap 'rm -f "$config"' 0; printf '[default.extend-words]\narbitre = "arbitre"\n' > "$config"; tr '\n' '\0' | xargs -0 typos --force-exclude --config "$config" --write-changes
             """#
     }
     // line-length（既定80文字）とdocument-start（`---`必須）は、GitHub Actions
