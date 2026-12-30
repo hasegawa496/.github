@@ -17,7 +17,8 @@ local ruffRules = "if " + ruffHasConfig + "; then set --; else set -- --isolated
 local ruffFormat = "if " + ruffHasConfig + "; then set --; else set -- --isolated --line-length 120; fi"
 
 // PowerShell のファイルに BOM があるかを調べ、引数が fix なら付ける。ファイル名は標準入力から1行ずつ読む。
-// BOM を足すだけで、改行とほかの内容は変えない。UTF-8 でないファイルは壊すおそれがあるため触らない。
+// BOM を足すだけで、改行とほかの内容は変えない。書き込みに失敗しても元を失わないよう、別名で書いて置き換える。
+// UTF-8 でないファイルは壊すおそれがあるため触らない。BOM の無い UTF-16 も見分けるため、NUL を含むものも含める。
 // 終了コードは、BOM が無いファイルが残れば 3、UTF-8 でないファイルがあれば 4 とする。
 // シェルの引数で渡すため、コードには ASCII だけを使い、単一引用符を書かない。
 // uv の無い CI でも動くように、uv を実行できなければ python3 を使う（mise の shim だけが残る端末も含む）。Windows の python3 は、
@@ -26,7 +27,7 @@ local powershellBom = #"""
     if uv --version >/dev/null 2>&1; then set -- uv run --no-project --quiet python; else set -- python3; fi
     status=0
     files=$("$@" -I -X utf8 -c '
-    import codecs, sys
+    import codecs, os, shutil, sys
     missing, broken = [], []
     for path in filter(None, sys.stdin.read().split("\n")):
         with open(path, "rb") as file:
@@ -40,8 +41,10 @@ local powershellBom = #"""
         if not valid:
             broken.append(path)
         elif sys.argv[1] == "fix":
-            with open(path, "wb") as file:
+            with open(path + ".bom", "wb") as file:
                 file.write(codecs.BOM_UTF8 + data)
+            shutil.copymode(path, path + ".bom")
+            os.replace(path + ".bom", path)
         else:
             missing.append(path)
     print("\n".join(broken or missing))
