@@ -16,6 +16,47 @@ local ruffHasConfig = #"[ -n "$(git ls-files -co --exclude-standard -- '*ruff.to
 local ruffRules = "if " + ruffHasConfig + "; then set --; else set -- --isolated --select E4,E7,E9,F; fi"
 local ruffFormat = "if " + ruffHasConfig + "; then set --; else set -- --isolated --line-length 120; fi"
 
+// PowerShell のファイルに BOM があるかを調べ、引数が fix なら付ける。ファイル名は標準入力から1行ずつ読む。
+// BOM を足すだけで、改行とほかの内容は変えない。UTF-8 でないファイルは壊すおそれがあるため触らない。
+// 終了コードは、BOM が無いファイルが残れば 3、UTF-8 でないファイルがあれば 4 とする。
+// シェルの引数で渡すため、コードには ASCII だけを使い、単一引用符を書かない。
+// uv の無い CI でも動くように、uv を実行できなければ python3 を使う（mise の shim だけが残る端末も含む）。Windows の python3 は、
+// 実体がストアへの案内だけのことがあるため、uv を先に選ぶ。
+local powershellBom = #"""
+    if uv --version >/dev/null 2>&1; then set -- uv run --no-project --quiet python; else set -- python3; fi
+    status=0
+    files=$("$@" -I -X utf8 -c '
+    import codecs, sys
+    missing, broken = [], []
+    for path in filter(None, sys.stdin.read().split("\n")):
+        with open(path, "rb") as file:
+            data = file.read()
+        if data.startswith(codecs.BOM_UTF8):
+            continue
+        try:
+            valid = "\0" not in data.decode("utf-8")
+        except UnicodeDecodeError:
+            valid = False
+        if not valid:
+            broken.append(path)
+        elif sys.argv[1] == "fix":
+            with open(path, "wb") as file:
+                file.write(codecs.BOM_UTF8 + data)
+        else:
+            missing.append(path)
+    print("\n".join(broken or missing))
+    sys.exit(4 if broken else 3 if missing else 0)
+    ' "$mode") || status=$?
+    case $status in
+    0) exit 0 ;;
+    3) echo "PowerShell のファイルに BOM が無い。mise run fix で付ける:" ;;
+    4) echo "PowerShell のファイルが UTF-8 ではない。BOM 付きの UTF-8 に変換する:" ;;
+    *) echo "PowerShell のファイルの BOM を調べられない（終了コード $status）" ;;
+    esac
+    printf "%s\n" "$files"
+    exit 1
+    """#
+
 local linters = new Mapping<String, Step> {
     // arbitre の既定プロファイルは security・policy 規則を含む。unpinned-uses だけを共通で無視する。
     //   unpinned-uses: 再利用 workflow の呼び出しは ADR 0001 で @main 固定とし、Action の版は
@@ -90,6 +131,18 @@ local linters = new Mapping<String, Step> {
         check = #"rumdl check --disable MD013,MD076,MD041 --config 'MD033.allowed-elements = ["br"]' {{ files }}"#
         check_diff = #"rumdl check --disable MD013,MD076,MD041 --config 'MD033.allowed-elements = ["br"]' --diff {{ files }}"#
         fix = #"rumdl check --disable MD013,MD076,MD041 --config 'MD033.allowed-elements = ["br"]' --fix {{ files }}"#
+    }
+    // Windows PowerShell 5.1 は、BOM の無いファイルを UTF-8 として読まず、日本語があると構文エラーになりうる。
+    // 後から日本語を足したときの漏れを防ぐため、内容によらず BOM を必須にする。
+    // hk の組み込みの byte_order_marker は BOM を外すため、対象が重なる形で足さない。
+    ["powershell_bom"] = new Step {
+        shell = posixShell
+        glob = List("**/*.ps1", "**/*.psm1", "**/*.psd1", "**/*.ps1.tmpl")
+        // hk は UTF-16 のファイルをバイナリとみなして既定で外す。黙って通さないよう対象に含める。
+        allow_binary = true
+        stdin = "{{ files_list | join(sep='\n') }}"
+        check = "mode=check\n" + powershellBom
+        fix = "mode=fix\n" + powershellBom
     }
     // 拡張子の無いファイルは shebang で選ぶ。`uv run python` の形は Python と判定されないため、
     // スクリプトの shebang は `#!/usr/bin/env -S uv run --script` とする。
