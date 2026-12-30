@@ -10,3 +10,6 @@ postinstall = "hk install --mise"
 [tasks.fix]
 description = "全ファイルの整形・lint を自動修正し、型検査・ユニットテストまで流す。直せない問題が残れば失敗する"
 run = "hk fix --all"
+
+[tasks.test]
+run = "echo V4-TEST-RAN"
