@@ -70,4 +70,3 @@
 - name: "autorelease: tagged"
   color: "ededed"
   description: "Release Please: 公開済みのリリース PR"
-
