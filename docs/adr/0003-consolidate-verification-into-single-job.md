@@ -69,6 +69,8 @@ Dependabot Auto-merge が `pull_request` ではなく `workflow_run` で CI の�
 
 切り上げ課金のため、`run: true`（数秒）でも ShellCheck composite action（数秒〜十数秒）でも課金は 1 分で変わらない。同じ課金であれば、`.sh` を後から追加したリポジトリで自動的に検証が効くほうがよい。Dependabot Auto-merge の `workflow_run` を発火させる役割はそのまま維持する。
 
+追記（2027-01-01）: 標準 CI から ShellCheck composite action を外し、`hk-check` だけにする。`hk/Shared-v4.pkl` を参照するリポジトリでは bash を凍結し、固有の検査とテストも `hk-check` から流すためである。決定 8 の 4 は、`hk/Shared-v3.pkl` を参照するリポジトリにだけ適用する。出典は `hasegawa496/repo-ops` の ADR-011。
+
 ### 5. CI を `push: main` で発火させない
 
 CI は `pull_request` だけで発火させる。PR でグリーンだったコミットを squash merge した直後に同じ内容を再検証しており、private リポジトリでは branch protection を使わないため（[ADR-001](https://github.com/hasegawa496/repo-ops/blob/main/docs/decisions/adr-001-branch-protection-standardization.md)）、main の検証結果を gate にしている箇所は無い。

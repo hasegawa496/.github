@@ -9,4 +9,4 @@ postinstall = "hk install --mise"
 
 [tasks.fix]
 description = "全ファイルの整形・lint を自動修正し、型検査・ユニットテストまで流す。直せない問題が残れば失敗する"
-run = "hk fix --all"
+run = ["hk fix --all", "hk check --all"]
