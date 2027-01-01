@@ -61,10 +61,7 @@ def main():
     files = {p.name: p.read_bytes() for p in sorted(Path("hk").glob("Shared-v*.pkl"))}
     if not files:
         sys.exit("hk/Shared-v*.pkl が無い")
-    digest = "".join(
-        f"{hashlib.sha256(content).hexdigest()}  {name}\n"
-        for name, content in files.items()
-    )
+    digest = "".join(f"{hashlib.sha256(content).hexdigest()}  {name}\n" for name, content in files.items())
     if STAMP.exists() and STAMP.read_text() == digest:
         log("共通 hk 設定は変わっていないため、キャッシュを消さない")
         return
