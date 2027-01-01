@@ -7,6 +7,10 @@ local templateCheck = new Step {
         "templates/**",
         "scripts/sync-workflow-callers.sh",
         "scripts/check-workflow-templates.sh",
+        // 対応する文書が消えたことも、この検証が調べる
+        "actions/**",
+        "docs/actions/**",
+        "docs/reusable-workflows/**",
     )
     check = "scripts/check-workflow-templates.sh"
 }
