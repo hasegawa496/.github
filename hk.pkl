@@ -1,18 +1,20 @@
-amends "https://raw.githubusercontent.com/hasegawa496/.github/refs/heads/main/hk/Shared-v3.pkl"
+amends "https://raw.githubusercontent.com/hasegawa496/.github/refs/heads/main/hk/Shared-v4.pkl"
 
-// Shared-v3.pkl の共通 linter に加え、このリポジトリ固有の配布テンプレート整合性検証を追加する。
+// 共通の検査（Shared-v4.pkl）に、このリポジトリ固有の配布テンプレート整合性検証を追加する。
+local templateCheck = new Step {
+    glob = List(
+        ".github/workflows/**",
+        "templates/**",
+        "scripts/sync-workflow-callers.sh",
+        "scripts/check-workflow-templates.sh",
+    )
+    check = "scripts/check-workflow-templates.sh"
+}
+
 hooks {
     ["pre-commit"] {
         steps {
-            ["check_workflow_templates"] {
-                glob = List(
-                    ".github/workflows/**",
-                    "templates/**",
-                    "scripts/sync-workflow-callers.sh",
-                    "scripts/check-workflow-templates.sh",
-                )
-                check = "scripts/check-workflow-templates.sh"
-            }
+            ["check_workflow_templates"] = templateCheck
             // post-merge/post-checkout フックは、既存クローンに以前の `hk install` で
             // 作られた git hook shim が無いと発火しない。新しい hook 種別を hk.pkl に
             // 追加しても、既存クローン側で `hk install` を再実行しない限り shim は
@@ -23,6 +25,11 @@ hooks {
             ["ensure_hk_hooks_installed"] {
                 check = "hk install --mise >/dev/null 2>&1 || true"
             }
+        }
+    }
+    ["check"] {
+        steps {
+            ["check_workflow_templates"] = templateCheck
         }
     }
     // hk/Shared-v*.pkl の変更後のキャッシュ消去は scripts/post-merge が行う。pull では共通フックの

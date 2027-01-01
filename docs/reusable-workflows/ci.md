@@ -2,7 +2,7 @@
 
 ## 目的
 
-標準 CI としてShellCheck と hk を実行する。マージ可否の gate ではなく、Dependabot Auto-merge の `workflow_run`（監視対象 `CI`）を必ず発火させるトリガー保証を兼ねる。マージ可否は [Dependabot Auto-merge](dependabot-automerge.md) 側の全チェック確認が判定する。
+標準 CI として、共通フックの `check` を hk で実行する。マージ可否の gate ではなく、Dependabot Auto-merge の `workflow_run`（監視対象 `CI`）を必ず発火させるトリガー保証を兼ねる。マージ可否は [Dependabot Auto-merge](dependabot-automerge.md) 側の全チェック確認が判定する。
 
 ## 実行条件
 
@@ -15,7 +15,7 @@
 
 ## 挙動
 
-`pull_request` では、checkout の後、[ShellCheck composite action](../actions/shellcheck.md) と [hk チェック](../actions/hk-check.md) を呼ぶ。`.sh` ファイルがない場合は成功として終了する。hk チェックの `tools` は指定せず、action の既定値を使う。
+`pull_request` では、checkout の後、[hk チェック](../actions/hk-check.md) を呼ぶ。リポジトリ固有の道具や依存の準備は、その前に足す。hk チェックの `tools` は指定せず、action の既定値を使う。
 
 ## 位置づけ
 

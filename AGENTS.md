@@ -39,7 +39,7 @@
 - 回答・コメント・ログは日本語を基本とする。
 - Reusable Workflow、配布テンプレート、関連文書を変更・追加・レビューするときは `reusable-workflow-maintenance` Skill を適用する。
 - `templates/` を正本として変更し、自己利用の設定は `scripts/sync-workflow-callers.sh --write` で同期する。
-- スクリプトを変更した場合は `bash -n` と ShellCheck を実行する。
+- 新しいスクリプトは Python で書き、`uv run` で実行する。既存の bash は凍結しており、共通フックが追加と変更を止める。直す必要が出たら Python に移す。
 - ファイル・ディレクトリの移動・リネームには `git mv` を使う。
 - `main` へ直接コミット・push せず、変更はブランチと PR でマージする。
 

@@ -15,11 +15,12 @@
   - `.github/workflows/triage-reusable.yml`
   - `.github/workflows/dependabot-automerge-reusable.yml`
 - composite action
-  - `actions/shellcheck/action.yml`
+  - `actions/hk-check/action.yml`
+  - `actions/shellcheck/action.yml`（`hk/Shared-v3.pkl` のリポジトリだけが使う）
 - 配布テンプレート
   - `templates/.github/**`
 - hk 共通フック設定
-  - `hk/Shared-v3.pkl`
+  - `hk/Shared-v4.pkl`（移行中のリポジトリは `hk/Shared-v3.pkl`）
   - 配布専用のベースモジュール。`templates/.github/**` のように配布先へコピーされるのではなく、各管理対象リポジトリの `hk.pkl` から `amends` でリモート参照される
   - `main` へのマージが即座に全リポジトリへ波及するため、内容は言語非依存の共通ルールに限定する
 - 自己利用の同期・検証スクリプト

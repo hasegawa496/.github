@@ -1,5 +1,6 @@
 # このリポジトリの標準 CI。PR ごとに実行する検証をこの workflow にまとめる。
-# ShellCheck と hk を実行する。リポジトリ固有の検証は steps に追加してよい。
+# 検査とテストの一覧は、共通フックの check（hk.pkl）と mise.toml の test タスクにある。
+# 固有の道具や依存の準備は、hk-check より前に足す。
 #
 # 初期テンプレートは hasegawa496/.github の templates/.github/workflows/ci.yml。
 # 配布は name: CI を持つ workflow がないリポジトリへの初回のみで、
@@ -31,6 +32,4 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: hasegawa496/.github/actions/shellcheck@main
-        if: github.event_name == 'pull_request'
       - uses: hasegawa496/.github/actions/hk-check@main

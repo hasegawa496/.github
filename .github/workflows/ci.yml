@@ -22,12 +22,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: ./actions/shellcheck
-        if: github.event_name == 'pull_request'
+      # 配布テンプレートの検証（hk.pkl の check_workflow_templates）が使う
       - name: Install ripgrep
         if: github.event_name == 'pull_request'
         run: sudo apt-get update && sudo apt-get install -y ripgrep
-      - name: Check workflow templates
-        if: github.event_name == 'pull_request'
-        run: scripts/check-workflow-templates.sh
       - uses: ./actions/hk-check
