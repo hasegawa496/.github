@@ -48,7 +48,6 @@
 
 ## 提供する composite action
 
-- [ShellCheck](actions/shellcheck.md)
 - [hk チェック](actions/hk-check.md)
 
 設計判断の経緯は [ADR 0001](adr/0001-reusable-workflow-reference-and-naming.md)、[ADR 0002](adr/0002-template-distribution-and-ci-name.md)、[ADR 0003](adr/0003-consolidate-verification-into-single-job.md) を参照します。

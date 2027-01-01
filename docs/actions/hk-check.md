@@ -1,9 +1,9 @@
 # hk チェック
 
-PR のマージコミットと第1親の差分を `hk check --check` で検査する。gitleaks はこの範囲のコミットを検査し、PR の途中で追加して削除した内容も対象にする。
+PR のマージコミットと第1親の差分から検査の範囲を決め、`hk check --check` で検査する。gitleaks は PR のコミットを検査し、PR の途中で追加して削除した内容も対象にする。
 
-`hk.pkl` が `hk/Shared-v4.pkl` を参照するリポジトリでは、`*.md` 以外の変更（削除と改名を含む）があれば `hk check --all` で全件を検査する。
-`Shared-v4.pkl` の `check` は `mise run test` を含むため、固有のツールと依存を準備するステップは、この action より前に置く。
+`*.md` だけの変更なら差分を検査する。それ以外の変更（削除と改名を含む）があれば `hk check --all` で全件を検査する。
+共通設定（`hk/Shared-v4.pkl`）の `check` は `mise run test` を含むため、固有のツールと依存を準備するステップは、この action より前に置く。
 
 呼び出し元は `pull_request` で起動し、`actions/checkout` でマージコミットと全履歴（`fetch-depth: 0`）を取得する。権限は `contents: read` で足りる。
 
