@@ -69,7 +69,7 @@ Dependabot Auto-merge が `pull_request` ではなく `workflow_run` で CI の�
 
 切り上げ課金のため、`run: true`（数秒）でも ShellCheck composite action（数秒〜十数秒）でも課金は 1 分で変わらない。同じ課金であれば、`.sh` を後から追加したリポジトリで自動的に検証が効くほうがよい。Dependabot Auto-merge の `workflow_run` を発火させる役割はそのまま維持する。
 
-追記（2027-01-01）: 標準 CI から ShellCheck composite action を外し、`hk-check` だけにする。`hk/Shared-v4.pkl` を参照するリポジトリでは bash を凍結し、固有の検査とテストも `hk-check` から流すためである。決定 8 の 4 は、`hk/Shared-v3.pkl` を参照するリポジトリにだけ適用する。出典は `hasegawa496/repo-ops` の ADR-011。
+追記（2027-01-01）: 標準 CI から ShellCheck composite action を外し、`hk-check` だけにする。`hk/Shared-v4.pkl` を参照するリポジトリでは bash を凍結し、固有の検査とテストも `hk-check` から流すためである。全リポジトリが v4 に移ったため、`actions/shellcheck` と決定 8 の 4 の検査は廃止した。出典は `hasegawa496/repo-ops` の ADR-011。
 
 ### 5. CI を `push: main` で発火させない
 
