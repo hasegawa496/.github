@@ -1,0 +1,17 @@
+name: PR タイトル検査
+description: PR タイトルが Conventional Commits 形式かを検査する。
+runs:
+  using: composite
+  steps:
+    - name: PR タイトルが Conventional Commits 形式か確認する
+      if: github.event_name == 'pull_request'
+      shell: bash
+      env:
+        # タイトルはシェルに展開せず、環境変数で渡す。
+        TITLE: ${{ github.event.pull_request.title }}
+      run: |
+        pattern='^(feat|fix|chore|docs|style|refactor|test|perf|build|ci|revert|deps)(\([^)]+\))?!?: .+'
+        if [[ ! "$TITLE" =~ $pattern ]]; then
+          echo "::error::PR タイトルは feat: / fix: などで始める（Conventional Commits 形式）。"
+          exit 1
+        fi

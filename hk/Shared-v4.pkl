@@ -135,6 +135,8 @@ local linters = new Mapping<String, Step> {
     // --disable MD013,MD076,MD041 と MD033 の許可要素を追加する。
     ["rumdl"] = (Builtins.rumdl) {
         shell = posixShell
+        // Release Please が生成する CHANGELOG.md は MD012（連続する空行）に反するため対象外にする。
+        exclude = List("CHANGELOG.md", "**/CHANGELOG.md")
         check = #"rumdl check --disable MD013,MD076,MD041 --config 'MD033.allowed-elements = ["br"]' {{ files }}"#
         check_diff = #"rumdl check --disable MD013,MD076,MD041 --config 'MD033.allowed-elements = ["br"]' --diff {{ files }}"#
         fix = #"rumdl check --disable MD013,MD076,MD041 --config 'MD033.allowed-elements = ["br"]' --fix {{ files }}"#
