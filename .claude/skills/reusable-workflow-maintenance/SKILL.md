@@ -20,8 +20,8 @@ description: このリポジトリの Reusable Workflow、配布テンプレー�
 1. 横断設計と対象の個別仕様を読む。
 2. 呼び出される側、配布テンプレート、個別仕様を同じ変更で整合させる。
 3. 配布先の参照が `@main`、このリポジトリ自身の参照がローカルパスであることを確認する。
-4. `scripts/sync-workflow-callers.sh --write` を実行する。
-5. `scripts/check-workflow-templates.sh` と、変更した Workflow に必要な検証を実行する。対応する配布テンプレート、自己利用の呼び出し側、個別仕様が1つずつ存在することを確認する。
+4. `scripts/sync_workflow_callers.py --write` を実行する。
+5. `scripts/check_workflow_templates.py` と、変更した Workflow に必要な検証を実行する。対応する配布テンプレート、自己利用の呼び出し側、個別仕様が1つずつ存在することを確認する。
 
 ## 制約
 

@@ -5,7 +5,7 @@
 ## 技術スタック
 
 - GitHub Actions Workflow: YAML
-- 導入・同期・検証: Bash、GitHub CLI
+- 導入・同期・検証: Python（`uv run`）、GitHub CLI
 - 共有 Workflow の利用側: `templates/.github/` から配布する YAML
 
 ## 構成
@@ -26,7 +26,7 @@
 - `actions/*/action.yml`（composite action）
 - `templates/.github/**`（配布テンプレ）
 - `hk/Shared-v4.pkl`（hk 共通フック設定。配布専用のベースモジュールで、各管理対象リポジトリの `hk.pkl` から `amends` でリモート参照される。仕様は `hasegawa496/repo-ops` の `docs/design/unified-checks.md` にある）
-- `scripts/sync-workflow-callers.sh` と `scripts/check-workflow-templates.sh`
+- `scripts/sync_workflow_callers.py` と `scripts/check_workflow_templates.py`
 - `scripts/post-merge`（`hk/Shared-v*.pkl` の変更後の hk キャッシュ消去。新しい共通設定はこの名前の形にすると対象になる）
 - `docs/github-workflow-operations.md`
 - `docs/reusable-workflows.md`
@@ -38,7 +38,7 @@
 - 変更は互換性を壊さない最小差分で行う。
 - 回答・コメント・ログは日本語を基本とする。
 - Reusable Workflow、配布テンプレート、関連文書を変更・追加・レビューするときは `reusable-workflow-maintenance` Skill を適用する。
-- `templates/` を正本として変更し、自己利用の設定は `scripts/sync-workflow-callers.sh --write` で同期する。
+- `templates/` を正本として変更し、自己利用の設定は `scripts/sync_workflow_callers.py --write` で同期する。
 - 新しいスクリプトは Python で書き、`uv run` で実行する。既存の bash は凍結しており、共通フックが追加と変更を止める。直す必要が出たら Python に移す。
 - ファイル・ディレクトリの移動・リネームには `git mv` を使う。
 - `main` へ直接コミット・push せず、変更はブランチと PR でマージする。

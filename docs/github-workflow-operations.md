@@ -4,7 +4,7 @@
 
 `templates/.github/` が、配布先リポジトリの `.github/` に対応する正本です。`hasegawa496/repo-ops` の `repos apply`、`repos init`、`repos create` が同じ経路で配布します。差分がある場合は対象リポジトリに PR を作成してマージし、その後 Label Sync を実行します。
 
-`.github` 自身には同じテンプレートを配布するが、Reusable Workflow の参照だけをローカル参照へ変換します。`scripts/sync-workflow-callers.sh --write` はその生成結果を更新します。
+`.github` 自身には同じテンプレートを配布するが、Reusable Workflow の参照だけをローカル参照へ変換します。`scripts/sync_workflow_callers.py --write` はその生成結果を更新します。
 
 ## CI と Dependabot Auto-merge
 
@@ -41,6 +41,6 @@ Triage は Projects v2 を更新するため `PROJECT_TOKEN` を使う。secret 
 ## 変更時の確認
 
 ```bash
-scripts/sync-workflow-callers.sh --write
-scripts/check-workflow-templates.sh
+scripts/sync_workflow_callers.py --write
+scripts/check_workflow_templates.py
 ```

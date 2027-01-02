@@ -23,8 +23,8 @@
   - 配布専用のベースモジュール。`templates/.github/**` のように配布先へコピーされるのではなく、各管理対象リポジトリの `hk.pkl` から `amends` でリモート参照される
   - `main` へのマージが即座に全リポジトリへ波及するため、内容は言語非依存の共通ルールに限定する
 - 自己利用の同期・検証スクリプト
-  - `scripts/sync-workflow-callers.sh`
-  - `scripts/check-workflow-templates.sh`
+  - `scripts/sync_workflow_callers.py`
+  - `scripts/check_workflow_templates.py`
 - 運用ドキュメント
   - `docs/github-workflow-operations.md`
   - `docs/reusable-workflows.md`

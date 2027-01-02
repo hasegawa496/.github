@@ -1,4 +1,4 @@
-# GENERATED: scripts/sync-workflow-callers.sh により生成
+# GENERATED: scripts/sync_workflow_callers.py により生成
 # Issue 作成時に Project へ自動追加し、優先度/Size/リスク/Status の初期値を設定します
 #
 # 使い方:

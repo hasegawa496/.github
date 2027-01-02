@@ -1,4 +1,4 @@
-# GENERATED: scripts/sync-workflow-callers.sh により生成
+# GENERATED: scripts/sync_workflow_callers.py により生成
 # Dependabot 自動マージ（配布先へコピーして使う workflow）
 #
 # 使い方:
