@@ -15,9 +15,9 @@
 
 ## 挙動
 
-`pull_request` では、checkout の後、[hk チェック](../actions/hk-check.md) を呼ぶ。リポジトリ固有の道具や依存の準備は、その前に足す。hk チェックの `tools` は指定せず、action の既定値を使う。
+`pull_request` では、checkout の後、[PR タイトル検査](../actions/pr-title-check.md)と [hk チェック](../actions/hk-check.md) を呼ぶ。リポジトリ固有の道具や依存の準備は、hk チェックの前に足す。タイトルの編集でも検査するため、`types` に `edited` を含める。hk チェックの `tools` は指定せず、action の既定値を使う。
 
 ## 位置づけ
 
 - Reusable Workflow ではなく、配布テンプレート `templates/.github/workflows/ci.yml` のみを持つ命名規約の例外である（経緯は [ADR 0002](../adr/0002-template-distribution-and-ci-name.md)）。
-- `repo-ops` の `apply` は、`name: CI` を持つ workflow が存在しないリポジトリにだけ配布する。hk のステップは既存 CI にも反映し、旧標準の `tools:`・`warm-cache-only`・`push: main` は取り除く。既存の `CI` は実検証を含みリポジトリ固有になるため上書きしない（[ADR 0003](../adr/0003-consolidate-verification-into-single-job.md) 決定7）。
+- `repo-ops` の `apply` は、`name: CI` を持つ workflow が存在しないリポジトリにだけ配布する。hk と PR タイトル検査のステップは既存 CI にも反映し、旧標準の `tools:`・`warm-cache-only`・`push: main` は取り除く。既存の `CI` は実検証を含みリポジトリ固有になるため上書きしない（[ADR 0003](../adr/0003-consolidate-verification-into-single-job.md) 決定7）。
