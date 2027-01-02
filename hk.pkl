@@ -5,14 +5,14 @@ local templateCheck = new Step {
     glob = List(
         ".github/workflows/**",
         "templates/**",
-        "scripts/sync-workflow-callers.sh",
-        "scripts/check-workflow-templates.sh",
+        "scripts/sync_workflow_callers.py",
+        "scripts/check_workflow_templates.py",
         // 対応する文書が消えたことも、この検証が調べる
         "actions/**",
         "docs/actions/**",
         "docs/reusable-workflows/**",
     )
-    check = "scripts/check-workflow-templates.sh"
+    check = "uv run --no-project scripts/check_workflow_templates.py"
 }
 
 hooks {

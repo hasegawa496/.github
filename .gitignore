@@ -11,6 +11,7 @@ Thumbs.db
 
 # Local tooling artifacts
 node_modules/
+__pycache__/
 .env
 .env.*
 

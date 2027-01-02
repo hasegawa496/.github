@@ -1,6 +1,6 @@
 # このリポジトリ固有の CI。templates/.github/workflows/ci.yml から自動生成しない。
 # ci.yml は実検証を含みリポジトリ固有になるため（ADR 0003 決定7）、
-# scripts/sync-workflow-callers.sh は name: CI を持つこのファイルを検出すると
+# scripts/sync_workflow_callers.py は name: CI を持つこのファイルを検出すると
 # 上書き生成をスキップする。変更する場合はこのファイルを直接編集する。
 name: CI
 
@@ -25,7 +25,7 @@ jobs:
           fetch-depth: 0
       - uses: ./actions/pr-title-check
       # 配布テンプレートの検証（hk.pkl の check_workflow_templates）が使う
-      - name: Install ripgrep
-        if: github.event_name == 'pull_request'
-        run: sudo apt-get update && sudo apt-get install -y ripgrep
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
       - uses: ./actions/hk-check

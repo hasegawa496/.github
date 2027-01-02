@@ -21,7 +21,7 @@
 
 `<用途名>` は利用者が識別する機能名を kebab-case で表す。`-wc` のような略語は使わない。
 
-各 Reusable Workflow には、同じ `<用途名>` の配布テンプレート、自己利用の呼び出し側、個別仕様を1つずつ置く。`scripts/check-workflow-templates.sh` がこの対応と参照先を検証する。
+各 Reusable Workflow には、同じ `<用途名>` の配布テンプレート、自己利用の呼び出し側、個別仕様を1つずつ置く。`scripts/check_workflow_templates.py` がこの対応と参照先を検証する。
 
 ## 参照方法
 
@@ -35,8 +35,8 @@
 
 1. `reusable-workflow-maintenance` Skill を適用し、関連する個別仕様を確認する。
 2. Reusable Workflow と配布テンプレートを変更する。
-3. `scripts/sync-workflow-callers.sh --write` でこのリポジトリ用の呼び出し側を同期する。
-4. `scripts/check-workflow-templates.sh` と対象 Workflow に対応する検証を実行する。
+3. `scripts/sync_workflow_callers.py --write` でこのリポジトリ用の呼び出し側を同期する。
+4. `scripts/check_workflow_templates.py` と対象 Workflow に対応する検証を実行する。
 5. `repo-ops` の `apply` で配布する。既存の `CI` に hk を追加し、存在しない場合は標準 `CI` を配置する。
 
 ## 提供する Workflow
