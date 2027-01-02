@@ -60,6 +60,10 @@ local powershellBom = #"""
     exit 1
     """#
 
+// ponytail: {{ files }} をコマンド行に展開するステップ（arbitre・biome_format・rumdl・ruff・ruff_format・yamllint）は、
+// Windows の sh の引数上限（約 8187 文字）に届いていない。対象は md が約 670 バイト、yml が約 750 バイト
+// （2027-01-02 時点の hasegawa496/.github の Git 管理ファイル）のため、直さない。
+// 上限に近づいたら、typos と同じく files_list を標準入力で渡し xargs で分割する形に直す（`hasegawa496/.github#148`）。
 local linters = new Mapping<String, Step> {
     // arbitre の既定プロファイルは security・policy 規則を含む。unpinned-uses だけを共通で無視する。
     //   unpinned-uses: 再利用 workflow の呼び出しは ADR 0001 で @main 固定とし、Action の版は
