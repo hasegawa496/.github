@@ -61,3 +61,12 @@
 - name: github_actions
   color: "000000"
   description: "Pull requests that update GitHub Actions code"
+
+# Release Please がリリース PR の状態の目印に使う。定義が無いと同期で削除され、公開に失敗する。
+- name: "autorelease: pending"
+  color: "ededed"
+  description: "Release Please: 未公開のリリース PR"
+
+- name: "autorelease: tagged"
+  color: "ededed"
+  description: "Release Please: 公開済みのリリース PR"
